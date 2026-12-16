@@ -19,10 +19,10 @@
       "scope": "ordinary native Forge persistence",
       "evidence": "src/mncs_forge/store_record_store.py",
       "verification": {
-        "check_identity": "mncs-forge:store-persistence",
+        "check_identity": "mncs-forge:store-persistent-object",
         "executor": "mncs-forge",
         "surface": "typed-record-generation-reopen",
-        "evidence": "tests/test_store_backed_record_store.py"
+        "evidence": "family-verification-checks-v1.json"
       }
     },
     {
@@ -57,10 +57,10 @@
       "scope": "Forge lineage and evidence relationships",
       "evidence": "src/mncs_forge/store_record_store.py",
       "verification": {
-        "check_identity": "mncs-forge:store-persistence",
+        "check_identity": "mncs-forge:store-typed-relations",
         "executor": "mncs-forge",
         "surface": "generic-relation-projection",
-        "evidence": "tests/test_store_backed_record_store.py"
+        "evidence": "family-verification-checks-v1.json"
       }
     },
     {
@@ -71,10 +71,10 @@
       "scope": "rebuildable Forge index projection",
       "evidence": "src/mncs_forge/store_record_store.py",
       "verification": {
-        "check_identity": "mncs-forge:store-persistence",
+        "check_identity": "mncs-forge:store-commit-feed",
         "executor": "mncs-forge",
         "surface": "commit-feed-index-rebuild",
-        "evidence": "tests/test_store_backed_record_store.py"
+        "evidence": "family-verification-checks-v1.json"
       }
     },
     {
