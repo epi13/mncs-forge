@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import importlib.util
 import threading
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any, cast
 
 
 class CanonicalVmApplication:
@@ -21,10 +23,12 @@ class CanonicalVmApplication:
         cache: Path,
         compiler_executable: Path | None = None,
         timeout: float = 120,
-    ):
+    ) -> None:
         self.compiler_checkout = compiler_checkout.resolve()
         path = self.compiler_checkout / "tools/vm_provider.py"
         spec = importlib.util.spec_from_file_location("forge_selected_compiler_provider", path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load selected compiler provider from {path}")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         self.producer = module.CompilerProvider(
@@ -32,16 +36,24 @@ class CanonicalVmApplication:
         )
         path = vm_checkout.resolve() / "python/mncs_vm_client/__init__.py"
         spec = importlib.util.spec_from_file_location("forge_selected_vm_transport", path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load selected VM transport from {path}")
         client = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(client)
         Session = client.Session
         self.session_type = Session
         self.executable, self.cache, self.timeout = executable.resolve(), cache.resolve(), timeout
-        self.session = None
-        self.product = None
+        self.session: Any | None = None
+        self.product: dict[str, Any] | None = None
         self._lock = threading.Lock()
 
-    def call(self, source: Path, request: dict, *, libraries=()):
+    def call(
+        self,
+        source: Path,
+        request: dict[str, object],
+        *,
+        libraries: Iterable[str | Path] = (),
+    ) -> dict[str, Any]:
         if request.get("grants") or request.get("host_grants"):
             raise RuntimeError(
                 "canonical pure application has no selected host capability provider"
@@ -53,7 +65,7 @@ class CanonicalVmApplication:
             "libraries": [str(Path(p).resolve()) for p in libraries],
         }
         with self._lock:
-            product = self.producer.emit(compile_request, self.cache)
+            product = cast(dict[str, Any], self.producer.emit(compile_request, self.cache))
             if (
                 self.product is None
                 or self.product["build_receipt"]["identity"] != product["build_receipt"]["identity"]
@@ -67,11 +79,11 @@ class CanonicalVmApplication:
                     timeout=self.timeout,
                     build_receipt=product["build_receipt"],
                 )
-            result = self.session.call(request)
+            result = cast(dict[str, Any], self.session.call(request))
             result["execution_provenance"]["build"] = product["build_receipt"]
             return result
 
-    def status(self):
+    def status(self) -> dict[str, object]:
         return {
             "selected": "canonical-vm",
             "active": self.session is not None,
@@ -82,7 +94,7 @@ class CanonicalVmApplication:
             "cache_reused": self.product["cache_reused"] if self.product else None,
         }
 
-    def close(self):
+    def close(self) -> None:
         if self.session is not None:
             self.session.close()
             self.session = None

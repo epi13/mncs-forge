@@ -140,21 +140,21 @@ def resolve_workspace_config(
     for candidate in candidates:
         try:
             config = load_config(candidate)
-        except ForgeError as error:
-            invalid.append((candidate, error))
+        except ForgeError as caught_error:
+            invalid.append((candidate, caught_error))
             continue
         if config.root == root:
             matches.append(config)
         elif candidate.parent == root:
             mismatches.append((candidate, config.root))
     if invalid:
-        candidate, error = invalid[0]
+        candidate, invalid_error = invalid[0]
         raise ForgeError(
             "WORKSPACE_CONFIG_INVALID",
             "cannot establish unique workspace binding because "
-            f"{candidate} is invalid: {error.message}",
-            details={"config_path": str(candidate), "cause": error.code},
-        ) from error
+            f"{candidate} is invalid: {invalid_error.message}",
+            details={"config_path": str(candidate), "cause": invalid_error.code},
+        ) from invalid_error
     if len(matches) > 1:
         raise ForgeError(
             "WORKSPACE_BINDING_AMBIGUOUS",

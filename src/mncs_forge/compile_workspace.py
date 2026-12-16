@@ -21,7 +21,7 @@ FILES = {MARKER, LEASE, "backend.json", "result.json"}
 
 
 @contextmanager
-def _root_lock(root: Path):
+def _root_lock(root: Path) -> Iterator[os.stat_result]:
     # Keep scratch coordination out of the checkout-directory lock namespace.
     # Environment holds a directory flock across provider execution, so taking
     # that same lock from a native compile invoked by a test deadlocks the
@@ -65,7 +65,7 @@ def _root_lock(root: Path):
         os.close(descriptor)
 
 
-def _owner(directory: Path, parent) -> dict:
+def _owner(directory: Path, parent: os.stat_result) -> dict[str, int | str]:
     metadata = directory.lstat()
     return {
         "schema_version": SCHEMA,
@@ -110,7 +110,7 @@ def _in_use(name: str) -> bool:
     return False
 
 
-def _prune(root: Path, parent) -> int:
+def _prune(root: Path, parent: os.stat_result) -> int:
     removed = 0
     for directory in root.glob(PREFIX + "*"):
         descriptor = None
