@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import json
-import os
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -12,6 +10,7 @@ from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 from conftest import with_native_latency_allowance
 
@@ -655,14 +654,27 @@ def test_superseding_generation_cancels_generic_process_tree(tmp_path: Path) -> 
     assert len(verifier_dispatches) == 1
     assert verifier_dispatches[0]["verifier_id"] == "verifier:test"
     assert dispatch_latency[0] < 1.5
+    latency_ms = {
+        "event-to-native-decision": cancellation["cancellation_event_to_decision_seconds"] * 1000,
+        "decision-to-cancel-request": cancellation["cancellation_decision_to_request_seconds"]
+        * 1000,
+        "request-to-tree-empty-observed": cancellation[
+            "cancellation_request_to_tree_empty_observed_seconds"
+        ]
+        * 1000,
+        "request-to-launcher-reaped-observed": cancellation[
+            "cancellation_request_to_launcher_reaped_observed_seconds"
+        ]
+        * 1000,
+        "request-to-cleanup-complete": cancellation[
+            "cancellation_request_to_cleanup_complete_observed_seconds"
+        ]
+        * 1000,
+        "generation-8-arrival-to-verifier-dispatch": dispatch_latency[0] * 1000,
+    }
     print(
         "supersession latency (ms): "
-        f"event-to-native-decision={cancellation['cancellation_event_to_decision_seconds'] * 1000:.3f}, "
-        f"decision-to-cancel-request={cancellation['cancellation_decision_to_request_seconds'] * 1000:.3f}, "
-        f"request-to-tree-empty-observed={cancellation['cancellation_request_to_tree_empty_observed_seconds'] * 1000:.3f}, "
-        f"request-to-launcher-reaped-observed={cancellation['cancellation_request_to_launcher_reaped_observed_seconds'] * 1000:.3f}, "
-        f"request-to-cleanup-complete={cancellation['cancellation_request_to_cleanup_complete_observed_seconds'] * 1000:.3f}, "
-        f"generation-8-arrival-to-verifier-dispatch={dispatch_latency[0] * 1000:.3f}"
+        + ", ".join(f"{name}={value:.3f}" for name, value in latency_ms.items())
     )
 
 
@@ -837,7 +849,7 @@ def test_ravel_plan_passes_existing_commons_family_overlay(tmp_path: Path) -> No
 
     class Config:
         root = tmp_path
-        continuous_settings = {
+        continuous_settings: ClassVar[dict[str, object]] = {
             "library_paths": [],
             "cross_repository": True,
             "family_graph_file": "family/semantic-edges-v1.json",

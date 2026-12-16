@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+
 from mncs_forge.compiler_vm import CanonicalVmApplication
 
 ROOT = Path(__file__).resolve().parents[1]

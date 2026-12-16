@@ -13,7 +13,6 @@ from mncs_forge.workspace_binding import (
     resolve_workspace_config,
 )
 
-
 EXAMPLE_CONFIG = Path(__file__).parents[1] / "examples" / "minimal" / "mncs-forge.toml"
 
 

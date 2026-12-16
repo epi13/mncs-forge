@@ -8,6 +8,7 @@ import selectors
 import signal
 import subprocess
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -132,10 +133,8 @@ def run_bounded(
         except BaseException:
             # Cancellation, KeyboardInterrupt, and unexpected runner failures
             # must not abandon a transient systemd tree or its active-job slot.
-            try:
+            with suppress(Exception):
                 resource_envelope.finish_execution(prepared)
-            except Exception:
-                pass
             raise
         facts = resource_envelope.finish_execution(
             prepared,

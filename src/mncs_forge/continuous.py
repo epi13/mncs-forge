@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 from collections import Counter, OrderedDict, deque
+from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -410,7 +411,8 @@ def _probe_language_service(config: Any) -> dict[str, object]:
         ):
             raise ForgeError(
                 "LANGUAGE_SERVICE_IDENTITY",
-                "selected Language Service does not match the Environment stream, root, and repository set",
+                "selected Language Service does not match the Environment stream, root, "
+                "and repository set",
             )
     elif (
         not isinstance(observed_root, str) or Path(observed_root).resolve() != config.root.resolve()
@@ -802,8 +804,7 @@ def _bounded_repository_state(root: Path) -> dict[str, object]:
             ["git", "status", "--short", "--untracked-files=no"],
             cwd=root,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=1.0,
             check=False,
         )
@@ -1038,7 +1039,7 @@ class _ContinuousEventIngress:
 
     def __init__(
         self,
-        supervisor: "ContinuousSupervisor",
+        supervisor: ContinuousSupervisor,
         client: LanguageServiceSocket,
         *,
         after_cursor: int,
@@ -2961,7 +2962,10 @@ class ContinuousSupervisor:
                             for item in debounced.get("limitations", [])
                             if isinstance(item, str)
                         ][:8],
-                        "action": "reconcile authoritative semantic state before acknowledging this cursor",
+                        "action": (
+                            "reconcile authoritative semantic state before "
+                            "acknowledging this cursor"
+                        ),
                     }
                     self._write_status(result)
                     return result
@@ -2998,7 +3002,8 @@ class ContinuousSupervisor:
             ):
                 self._attention(
                     event,
-                    "Language Service event page is not contiguous with the durable acknowledgement",
+                    "Language Service event page is not contiguous with the "
+                    "durable acknowledgement",
                     tier="edit-time",
                 )
                 self._record_status("UNKNOWN")
@@ -3064,9 +3069,11 @@ class ContinuousSupervisor:
             ):
                 failed_event_cursor = cursor if type(cursor) is int else None
                 reason = (
-                    "event owner handling did not complete; durable cursor remains before this event"
+                    "event owner handling did not complete; durable cursor "
+                    "remains before this event"
                     if value.get("acknowledged") is not True
-                    else "event cursor or stream identity is not contiguous with the durable acknowledgement"
+                    else "event cursor or stream identity is not contiguous "
+                    "with the durable acknowledgement"
                 )
                 self._attention(event, reason, tier="edit-time")
                 return False

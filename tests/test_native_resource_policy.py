@@ -315,10 +315,14 @@ def test_resource_budget_identity_uses_focused_stage0_module_for_typed_grant(
 
 
 def test_stage0_host_call_value_preserves_typed_finite_identity() -> None:
+    type_identity = "mncs:0.2:finite-type:mncs.forge.resource_policy.v1::ResourceBudgetStatus"
+    variant_identity = (
+        "mncs:0.2:finite-variant:mncs.forge.resource_policy.v1::ResourceBudgetStatus::Selected"
+    )
     value = {
         "finite": {
-            "type_identity": "mncs:0.2:finite-type:mncs.forge.resource_policy.v1::ResourceBudgetStatus",
-            "variant_identity": "mncs:0.2:finite-variant:mncs.forge.resource_policy.v1::ResourceBudgetStatus::Selected",
+            "type_identity": type_identity,
+            "variant_identity": variant_identity,
             "discriminant": 0,
         }
     }
@@ -332,7 +336,9 @@ def test_stage0_host_call_value_preserves_typed_finite_identity() -> None:
     mismatched = {
         "finite": {
             **value["finite"],
-            "variant_identity": "mncs:0.2:finite-variant:mncs.forge.other.v1::ResourceBudgetStatus::Selected",
+            "variant_identity": (
+                "mncs:0.2:finite-variant:mncs.forge.other.v1::ResourceBudgetStatus::Selected"
+            ),
         }
     }
     with pytest.raises(ForgeError, match="does not match its type"):

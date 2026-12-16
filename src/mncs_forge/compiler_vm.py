@@ -5,8 +5,8 @@ only process lifetime, receipts and the existing assurance result projection.
 """
 
 from __future__ import annotations
+
 import importlib.util
-import sys
 import threading
 from pathlib import Path
 

@@ -563,7 +563,7 @@ def capability_provider_binding(
             "read": {"path": str(input_path), "schema": provider["input_schema"]},
             "writes": [
                 {"path": str(path), "schema": schema}
-                for path, schema in zip(output_paths, output_schemas)
+                for path, schema in zip(output_paths, output_schemas, strict=True)
             ],
             "max_input_bytes": MAX_CAPABILITY_PROVIDER_INPUT_BYTES,
             "max_output_bytes": MAX_CAPABILITY_PROVIDER_OUTPUT_BYTES,
@@ -1047,7 +1047,8 @@ def main(argv: list[str] | None = None) -> int:
                     or any(row.get("outcome_tag") != "completed" for row in rows)
                 ):
                     raise ProviderError(
-                        f"Forge witness does not prove completed admitted effects for alias {alias!r}"
+                        "Forge witness does not prove completed admitted effects "
+                        f"for alias {alias!r}"
                     )
                 observed_capability_effects.append(
                     {
@@ -1072,7 +1073,7 @@ def main(argv: list[str] | None = None) -> int:
                 for key, value in output_binding.items()
                 if key not in {"output_schemas", "output_schema"}
             }
-            for output_path, output_schema in zip(output_paths, output_schemas):
+            for output_path, output_schema in zip(output_paths, output_schemas, strict=True):
                 output_bytes = read_bounded_regular_file(
                     output_path,
                     byte_limit=MAX_CAPABILITY_PROVIDER_OUTPUT_BYTES,

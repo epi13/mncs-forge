@@ -36,22 +36,19 @@ def _candidate_configs(workspace: Path) -> list[Path]:
     """
 
     found: list[Path] = []
-    visited = 0
 
     def fail_on_walk_error(error: OSError) -> None:
         location = error.filename or workspace
         raise ForgeError(
             "WORKSPACE_SCAN_UNKNOWN",
-            f"cannot establish workspace configuration candidates below {location}: {error.strerror or error}",
+            "cannot establish workspace configuration candidates below "
+            f"{location}: {error.strerror or error}",
             details={"workspace": str(workspace), "path": str(location)},
         ) from error
 
-    for current, directories, filenames in os.walk(
-        workspace,
-        followlinks=False,
-        onerror=fail_on_walk_error,
+    for visited, (current, directories, filenames) in enumerate(
+        os.walk(workspace, followlinks=False, onerror=fail_on_walk_error), start=1
     ):
-        visited += 1
         if visited > _MAX_SEARCHED_DIRECTORIES:
             raise ForgeError(
                 "WORKSPACE_RESOLUTION_LIMIT",
@@ -120,7 +117,8 @@ def resolve_workspace_config(
         if config.root != root:
             raise ForgeError(
                 "WORKSPACE_BINDING_MISMATCH",
-                f"Forge config {config.config_path} resolves to {config.root}, not requested workspace {root}",
+                f"Forge config {config.config_path} resolves to {config.root}, "
+                f"not requested workspace {root}",
                 details={
                     "requested_workspace": str(root),
                     "configured_workspace": str(config.root),
@@ -153,7 +151,8 @@ def resolve_workspace_config(
         candidate, error = invalid[0]
         raise ForgeError(
             "WORKSPACE_CONFIG_INVALID",
-            f"cannot establish unique workspace binding because {candidate} is invalid: {error.message}",
+            "cannot establish unique workspace binding because "
+            f"{candidate} is invalid: {error.message}",
             details={"config_path": str(candidate), "cause": error.code},
         ) from error
     if len(matches) > 1:
@@ -168,7 +167,8 @@ def resolve_workspace_config(
         candidate, configured_root = mismatches[0]
         raise ForgeError(
             "WORKSPACE_BINDING_MISMATCH",
-            f"Forge config {candidate} resolves to {configured_root}, not requested workspace {root}",
+            f"Forge config {candidate} resolves to {configured_root}, "
+            f"not requested workspace {root}",
             details={
                 "requested_workspace": str(root),
                 "configured_workspace": str(configured_root),

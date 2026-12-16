@@ -437,7 +437,8 @@ class LocalProcessRunner:
             }.get(str(status), "PROCESS_CLEANUP_UNKNOWN")
             error = ForgeError(
                 error_code,
-                f"MNCS process lifecycle ended as {status}; cleanup must be established before accepting a result",
+                "MNCS process lifecycle ended as "
+                f"{status}; cleanup must be established before accepting a result",
                 details={
                     "resource_evidence": resource_observations,
                     "process_observation": observation,
@@ -838,7 +839,8 @@ class LocalProjectObserver:
             except (OSError, ValueError) as error:
                 raise ForgeError(
                     "WORKSPACE_SCOPE",
-                    f"provider workspace input is unavailable or escapes the workspace: {path.name}",
+                    "provider workspace input is unavailable or escapes the workspace: "
+                    f"{path.name}",
                 ) from error
             entries += 1
             if entries > entry_limit:

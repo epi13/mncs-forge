@@ -73,7 +73,7 @@ def _load_store_types(store_root: Path | None = None) -> tuple[Any, ...]:
         )
 
         return BoundObjectInput, EmbeddedStore, StoreError, StoreResultCode
-    except ModuleNotFoundError:
+    except ModuleNotFoundError as error:
         configured = os.environ.get("MNCS_STORE_ROOT")
         root = Path(configured).expanduser().resolve() if configured else store_root
         if root is None:
@@ -83,7 +83,7 @@ def _load_store_types(store_root: Path | None = None) -> tuple[Any, ...]:
             raise ForgeError(
                 "STORE_ADAPTER_UNAVAILABLE",
                 f"supported Store package is unavailable: {package_path / 'mncs_store'}",
-            )
+            ) from error
         sys.path.insert(0, str(package_path))
         try:
             from mncs_store import (  # type: ignore[import-not-found]
@@ -496,7 +496,8 @@ class StoreBackedRecordStore(RecordReader, RecordCommitter):
         if record.record_type is not context.record_type:
             raise ForgeError(
                 "RECORD_TYPE_MISMATCH",
-                f"storage context requires {context.record_type.value}, got {record.record_type.value}",
+                f"storage context requires {context.record_type.value}, "
+                f"got {record.record_type.value}",
             )
         if (
             source_schema_version == CURRENT_SCHEMA_VERSION
@@ -539,7 +540,8 @@ class StoreBackedRecordStore(RecordReader, RecordCommitter):
         if result.code.value == "STALE_GENERATION":
             raise ForgeError(
                 "STORE_STALE_GENERATION",
-                f"Store expected generation {expected}, observed {result.observed_generation}; retry is consumer policy",
+                f"Store expected generation {expected}, observed "
+                f"{result.observed_generation}; retry is consumer policy",
             )
         if result.code.value not in {"COMMITTED", "DUPLICATE"}:
             raise ForgeError("STORE_COMMIT_REJECTED", f"Store returned {result.code.value}")
@@ -568,13 +570,13 @@ class StoreBackedRecordStore(RecordReader, RecordCommitter):
         prepared: list[tuple[str, str, ForgeRecord, str]] = []
         objects: list[Any] = []
         expected = self.store.current_generation
-        next_generation = expected + 1
         for record_group, ledger_kind, record in records:
             context = self._context(record_group, ledger_kind)
             if record.record_type is not context.record_type:
                 raise ForgeError(
                     "RECORD_TYPE_MISMATCH",
-                    f"storage context requires {context.record_type.value}, got {record.record_type.value}",
+                    f"storage context requires {context.record_type.value}, "
+                    f"got {record.record_type.value}",
                 )
             if record.schema_version != CURRENT_SCHEMA_VERSION:
                 raise ForgeError("RECORD_VERSION_WRITE", "new records require schema version 1")
@@ -616,7 +618,8 @@ class StoreBackedRecordStore(RecordReader, RecordCommitter):
         if result.code.value == "STALE_GENERATION":
             raise ForgeError(
                 "STORE_STALE_GENERATION",
-                f"Store expected generation {expected}, observed {result.observed_generation}; retry is consumer policy",
+                f"Store expected generation {expected}, observed "
+                f"{result.observed_generation}; retry is consumer policy",
             )
         if result.code.value not in {"COMMITTED", "DUPLICATE"}:
             raise ForgeError("STORE_COMMIT_REJECTED", f"Store returned {result.code.value}")

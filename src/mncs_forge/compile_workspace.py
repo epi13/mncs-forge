@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import fcntl
 import json
 import os
-from pathlib import Path
 import shutil
 import stat
 import subprocess
 import tempfile
-from typing import Iterator
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 PREFIX = ".mncs-native-artifact-"
 MARKER = ".compile-owner.json"
@@ -138,10 +138,11 @@ def _prune(root: Path, parent) -> int:
                 capture_output=True,
                 timeout=3,
             )
-            if tracked.stdout or (
-                tracked.returncode
-                and any((ancestor / ".git").exists() for ancestor in (root, *root.parents))
-            ):
+            git_metadata = any(
+                metadata.is_file() or (metadata.is_dir() and (metadata / "HEAD").is_file())
+                for metadata in (ancestor / ".git" for ancestor in (root, *root.parents))
+            )
+            if tracked.stdout or (tracked.returncode and git_metadata):
                 continue
             descriptor = os.open(directory / LEASE, os.O_RDWR | os.O_NOFOLLOW)
             try:

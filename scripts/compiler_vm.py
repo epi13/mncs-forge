@@ -9,7 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from mncs_forge.compiler_vm import CanonicalVmApplication
+# The standalone script must add the source tree before resolving its package.
+from mncs_forge.compiler_vm import CanonicalVmApplication  # noqa: E402
 
 
 def main(argv=None):

@@ -13,7 +13,6 @@ from mncs_forge.record_store import LocalRecordStore
 from mncs_forge.records import ForgeRecord, RecordType, new_record
 from mncs_forge.store_record_store import StoreBackedRecordStore
 
-
 pytestmark = pytest.mark.skipif(
     not os.environ.get("MNCS_STORE_ARTIFACT"),
     reason="campaign proof requires an admitted retained Store artifact",

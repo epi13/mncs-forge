@@ -3,9 +3,9 @@
 import fcntl
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -19,9 +19,8 @@ def test_success_failure_and_live_lease(tmp_path):
         assert scratch.prune_inactive(tmp_path) == 0
         assert directory.is_dir()
     assert not directory.exists()
-    with pytest.raises(RuntimeError):
-        with scratch.workspace(tmp_path) as directory:
-            raise RuntimeError("failed compile")
+    with pytest.raises(RuntimeError), scratch.workspace(tmp_path) as directory:
+        raise RuntimeError("failed compile")
     assert not directory.exists()
 
 
@@ -71,6 +70,17 @@ def orphan(root):
     (directory / scratch.MARKER).write_text(json.dumps(scratch._owner(directory, root.stat())))
     (directory / "backend.json").write_text("artifact")
     return directory
+
+
+def test_empty_git_marker_does_not_keep_inactive_scratch(tmp_path):
+    git_root = tmp_path / "uninitialized-repository"
+    (git_root / ".git").mkdir(parents=True)
+    root = git_root / "workspace"
+    root.mkdir()
+    directory = orphan(root)
+
+    assert scratch.prune_inactive(root) == 1
+    assert not directory.exists()
 
 
 def test_unmarked_symlink_replaced_and_extra_file_directories_are_preserved(tmp_path):
