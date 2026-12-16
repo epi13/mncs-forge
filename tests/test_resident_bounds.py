@@ -498,8 +498,7 @@ def _fake_systemd_manager(
         return subprocess.CompletedProcess(argv, 0, stdout=output, stderr=b"")
 
     manager = SystemdCgroupEnvelope(
-        settings
-        or {"memory_max_bytes": 128 * MIB, "memory_cap_bytes": 128 * MIB, "pids_limit": 8},
+        settings or {"memory_max_bytes": 128 * MIB, "memory_cap_bytes": 128 * MIB, "pids_limit": 8},
         required=True,
         control_runner=control,
         host_memory_reader=lambda: (2 * 1024 * MIB, 1536 * MIB),
@@ -539,9 +538,7 @@ def test_execution_identity_requires_exact_cgroup_and_start_marker(tmp_path: Pat
     assert facts["resource_observations"]["host_pid"] == 4242  # type: ignore[index]
     assert facts["resource_observations"]["host_start_marker"] == 991  # type: ignore[index]
 
-    manager, _commands, _group = _fake_systemd_manager(
-        tmp_path / "mismatch", main_pid=4242
-    )
+    manager, _commands, _group = _fake_systemd_manager(tmp_path / "mismatch", main_pid=4242)
     mismatch_root = tmp_path / "mismatch" / "proc"
     _fake_proc_process(mismatch_root, 4242, 991, "/another.slice")
     prepared = manager.prepare_execution(
@@ -619,9 +616,7 @@ def test_small_cgroup_budget_and_memory_pid_timeout_evidence_use_fake_kernel_sta
         "reset-failed",
     ]
 
-    manager, _commands, _group = _fake_systemd_manager(
-        tmp_path / "nonzero", main_status=7
-    )
+    manager, _commands, _group = _fake_systemd_manager(tmp_path / "nonzero", main_status=7)
     prepared = manager.prepare_execution(
         ["/usr/bin/false"], cwd=tmp_path, environment={"PATH": "/usr/bin"}, timeout=3
     )
@@ -723,9 +718,7 @@ def test_user_manager_transport_uses_only_same_uid_private_bus_socket(
     bus = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     bus.bind(str(bus_path))
     try:
-        environment = SystemdCgroupEnvelope._user_manager_environment(
-            {"PATH": "/usr/bin"}, runtime
-        )
+        environment = SystemdCgroupEnvelope._user_manager_environment({"PATH": "/usr/bin"}, runtime)
     finally:
         bus.close()
 

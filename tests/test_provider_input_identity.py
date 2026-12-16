@@ -44,6 +44,7 @@ def provider(tmp_path):
         embed=embed,
         cache=tmp_path / "cache",
     )
+
     # These focused stat-cache tests do not select a compiler/embed toolchain.
     # Use a host oracle explicitly as a test double; matched-toolchain tests
     # exercise the native kernel through the actual provider consumer.

@@ -316,7 +316,10 @@ def test_native_lifecycle_projection_covers_lineage_freshness_and_terminality() 
     assert bundle_without_candidate.stage == "NoEpoch"
     with pytest.raises(ForgeError, match="bundle presence must be a boolean"):
         adapter.lifecycle_projection(
-            [], current_candidate=None, required_evidence=1, bundle_present=1  # type: ignore[arg-type]
+            [],
+            current_candidate=None,
+            required_evidence=1,
+            bundle_present=1,  # type: ignore[arg-type]
         )
 
     ambiguous = adapter.lifecycle_projection(

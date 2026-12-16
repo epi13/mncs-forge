@@ -22,7 +22,10 @@ def runtime_python(root: Path) -> Path:
     if (root / ".git").is_file():
         result = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, timeout=5, check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
         )
         python = Path(result.stdout.strip()).resolve().parent / ".venv/bin/python"
     if not python.is_file() or not os.access(python, os.X_OK):

@@ -105,7 +105,9 @@ def test_historical_ledger_import_preserves_source_provenance(tmp_path: Path) ->
 
     with StoreBackedRecordStore(current) as destination:
         imported = import_legacy_state(legacy, destination)
-        assert [entry.payload["candidate_id"] for entry in imported] == [source_record["candidate_id"]]
+        assert [entry.payload["candidate_id"] for entry in imported] == [
+            source_record["candidate_id"]
+        ]
         stored = destination.store.current_objects()[0]
         descriptor = stored.descriptor.split(b"\n", 1)[1]
         metadata = json.loads(descriptor)

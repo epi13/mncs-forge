@@ -84,8 +84,20 @@ def native() -> Iterator[NativeForgeAdapter]:
             None,
             ("Selected", 67108864, 134217728, 0, 8, 1, 4.0, 2 * GIB),
         ),
-        ("bad_fraction", {"memory_fraction": 0.26}, 8 * GIB, None, ("InvalidPolicy", 0, 0, 0, 0, 0, 0.0, 0)),
-        ("bad_tasks", {"pids_limit": 4097}, 8 * GIB, None, ("InvalidPolicy", 0, 0, 0, 0, 0, 0.0, 0)),
+        (
+            "bad_fraction",
+            {"memory_fraction": 0.26},
+            8 * GIB,
+            None,
+            ("InvalidPolicy", 0, 0, 0, 0, 0, 0.0, 0),
+        ),
+        (
+            "bad_tasks",
+            {"pids_limit": 4097},
+            8 * GIB,
+            None,
+            ("InvalidPolicy", 0, 0, 0, 0, 0, 0.0, 0),
+        ),
         (
             "bad_concurrency",
             {"concurrency_limit": 2},
@@ -114,7 +126,13 @@ def native() -> Iterator[NativeForgeAdapter]:
             2 * GIB,
             ("Selected", 161061273, 322122547, 0, 64, 1, 600.0, 2 * GIB),
         ),
-        ("explicit_too_small", {"memory_max_bytes": 64 * MIB}, 8 * GIB, None, ("Unavailable", 0, 0, 0, 0, 0, 0.0, 0)),
+        (
+            "explicit_too_small",
+            {"memory_max_bytes": 64 * MIB},
+            8 * GIB,
+            None,
+            ("Unavailable", 0, 0, 0, 0, 0, 0.0, 0),
+        ),
         ("negative_cgroup", {}, 8 * GIB, -1, ("Unavailable", 0, 0, 0, 0, 0, 0.0, 0)),
         (
             "ignored_explicit_bool",
@@ -123,7 +141,13 @@ def native() -> Iterator[NativeForgeAdapter]:
             None,
             ("Selected", 644245094, 1288490188, 0, 64, 1, 600.0, 8 * GIB),
         ),
-        ("bad_cap", {"memory_cap_bytes": 127 * MIB}, 8 * GIB, None, ("InvalidPolicy", 0, 0, 0, 0, 0, 0.0, 0)),
+        (
+            "bad_cap",
+            {"memory_cap_bytes": 127 * MIB},
+            8 * GIB,
+            None,
+            ("InvalidPolicy", 0, 0, 0, 0, 0, 0.0, 0),
+        ),
     ],
     ids=lambda value: value if isinstance(value, str) else None,
 )
@@ -158,7 +182,14 @@ def test_native_budget_decision_corpus(
 def test_process_resource_reproducer_exposes_current_native_gap(
     native: NativeForgeAdapter,
 ) -> None:
-    reproducer = ROOT / "src" / "mncs_forge" / "resources" / "pressure-reproducers" / "process-resource-handle.mncs"
+    reproducer = (
+        ROOT
+        / "src"
+        / "mncs_forge"
+        / "resources"
+        / "pressure-reproducers"
+        / "process-resource-handle.mncs"
+    )
     result = native.invoke(
         ["declaration-inventory", str(reproducer)],
         output_cap=1_000_000,
@@ -258,23 +289,26 @@ def test_resource_budget_identity_uses_focused_stage0_module_for_typed_grant(
                 "function": "resource_budget_identity",
             },
             "arguments": [],
-            "grants": [{
-                "capability": "resource_budget_identity",
-                "locator": "forge-resource-budget-identity",
-                "bytes": [],
-            }],
+            "grants": [
+                {
+                    "capability": "resource_budget_identity",
+                    "locator": "forge-resource-budget-identity",
+                    "bytes": [],
+                }
+            ],
             "step_budget": 20_000,
         }
-        invocation = adapter._semantic_invocation(
-            request, request_name="resource-policy.json"
-        )
+        invocation = adapter._semantic_invocation(request, request_name="resource-policy.json")
     finally:
         adapter.close()
 
     assert invocation.ok
     assert len(captured) == 1
     command = captured[0]
-    assert str((ROOT / "src/mncs_forge/resources/native/forge/resource_policy.mncs").resolve()) in command
+    assert (
+        str((ROOT / "src/mncs_forge/resources/native/forge/resource_policy.mncs").resolve())
+        in command
+    )
     assert "mncs.forge.resource_policy.v1" in command
     assert "resource_budget_identity" in command
     assert command[-2:] == ["--grant-structured", "resource_budget_identity"]
@@ -542,7 +576,11 @@ def test_native_admission_chooses_from_raw_host_and_cgroup_headroom(
     ("name", "updates", "expected"),
     [
         ("pass", {"exit_status": 0, "systemd_result": "success"}, ("Pass", "None", False, False)),
-        ("semantic_fail", {"exit_status": 5, "systemd_result": "exit-code"}, ("Fail", "None", False, False)),
+        (
+            "semantic_fail",
+            {"exit_status": 5, "systemd_result": "exit-code"},
+            ("Fail", "None", False, False),
+        ),
         (
             "memory_limit",
             {"exit_status": -9, "memory_max_events": 1},

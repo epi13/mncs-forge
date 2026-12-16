@@ -52,15 +52,17 @@ def test_declared_metadata_becomes_observed_declaration(project_root: Path) -> N
         c["confidence"] == "observed-declaration" and "Apache-2.0" in c["statement"] for c in claims
     )
     observation = next(
-        item for item in evidence["observations"]
+        item
+        for item in evidence["observations"]
         if item["name"] == "pyproject.toml_license_declaration"
     )
     assert observation["source_ref"]["path"] == "pyproject.toml"
     assert observation["source_ref"]["resolved_path"] == "pyproject.toml"
     assert observation["source_ref"]["selector"] == "/project/license"
-    assert observation["source_ref"]["sha256"] == hashlib.sha256(
-        (project_root / "pyproject.toml").read_bytes()
-    ).hexdigest()
+    assert (
+        observation["source_ref"]["sha256"]
+        == hashlib.sha256((project_root / "pyproject.toml").read_bytes()).hexdigest()
+    )
     assert not Path(observation["source_ref"]["path"]).is_absolute()
 
 
@@ -116,13 +118,15 @@ def test_evidence_schema_accepts_source_bound_record(project_root: Path) -> None
     evidence = scan_license_evidence(_config(project_root))
 
     Draft202012Validator.check_schema(schema)
-    Draft202012Validator(
-        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
-    ).validate(evidence)
+    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
+        evidence
+    )
 
 
 def test_forge_facade_exposes_the_versioned_scan(
-    config: ForgeConfig, project: Path, monkeypatch: pytest.MonkeyPatch,
+    config: ForgeConfig,
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     (project / "pyproject.toml").write_text(
         '[project]\nname = "fixture"\nlicense = "MIT"\n', encoding="utf-8"
@@ -140,15 +144,12 @@ def test_forge_facade_exposes_the_versioned_scan(
 
 
 def test_source_identity_ignores_scan_time_but_changes_with_source_bytes(
-    project_root: Path, monkeypatch: pytest.MonkeyPatch,
+    project_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        license_evidence_module, "_utc_now", lambda: "2026-10-21T10:00:00Z"
-    )
+    monkeypatch.setattr(license_evidence_module, "_utc_now", lambda: "2026-10-21T10:00:00Z")
     first = scan_license_evidence(_config(project_root))
-    monkeypatch.setattr(
-        license_evidence_module, "_utc_now", lambda: "2026-10-21T10:01:00Z"
-    )
+    monkeypatch.setattr(license_evidence_module, "_utc_now", lambda: "2026-10-21T10:01:00Z")
     second = scan_license_evidence(_config(project_root))
 
     assert first["evidence_id"] == second["evidence_id"]
@@ -189,7 +190,8 @@ def test_all_metadata_and_notice_sources_are_retained(project_root: Path) -> Non
         "notice_file:COPYING",
     }
     declarations = {
-        claim["value"] for claim in evidence["claims"]
+        claim["value"]
+        for claim in evidence["claims"]
         if claim["claim_type"] == "license-declaration"
     }
     assert declarations == {"Apache-2.0", "GPL-3.0-only"}
@@ -201,9 +203,7 @@ def test_external_symlink_source_is_not_read(tmp_path: Path) -> None:
     project.mkdir()
     missing = scan_license_evidence(_config(project))
     external_notice = tmp_path / "external-LICENSE"
-    external_notice.write_text(
-        "Apache License\nVersion 2.0, January 2004\n", encoding="utf-8"
-    )
+    external_notice.write_text("Apache License\nVersion 2.0, January 2004\n", encoding="utf-8")
     try:
         (project / "LICENSE").symlink_to(external_notice)
     except (NotImplementedError, OSError):
@@ -213,8 +213,7 @@ def test_external_symlink_source_is_not_read(tmp_path: Path) -> None:
 
     assert not any(item["name"] == "notice_file:LICENSE" for item in evidence["observations"])
     issue = next(
-        claim for claim in evidence["claims"]
-        if claim["claim_type"] == "source-unavailable"
+        claim for claim in evidence["claims"] if claim["claim_type"] == "source-unavailable"
     )
     assert issue["source_path"] == "LICENSE"
     assert "outside the project root" in issue["statement"]

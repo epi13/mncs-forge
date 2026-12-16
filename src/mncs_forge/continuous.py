@@ -389,9 +389,7 @@ def _probe_language_service(config: Any) -> dict[str, object]:
         expected_root = os.environ.get("MNLS_SERVICE_WORKSPACE_ROOT")
         expected_stream = os.environ.get("MNLS_SERVICE_STREAM_IDENTITY")
         try:
-            repository_roots = json.loads(
-                os.environ.get("MNLS_SERVICE_REPOSITORY_ROOTS_JSON", "")
-            )
+            repository_roots = json.loads(os.environ.get("MNLS_SERVICE_REPOSITORY_ROOTS_JSON", ""))
         except json.JSONDecodeError as error:
             raise ForgeError(
                 "LANGUAGE_SERVICE_SELECTION", "selected repository roots are malformed"
@@ -415,8 +413,7 @@ def _probe_language_service(config: Any) -> dict[str, object]:
                 "selected Language Service does not match the Environment stream, root, and repository set",
             )
     elif (
-        not isinstance(observed_root, str)
-        or Path(observed_root).resolve() != config.root.resolve()
+        not isinstance(observed_root, str) or Path(observed_root).resolve() != config.root.resolve()
     ):
         raise ForgeError(
             "LANGUAGE_SERVICE_IDENTITY",
@@ -885,9 +882,7 @@ def environment_enter(config: Any, *, mode: str = "development") -> dict[str, ob
         ][:16],
         "pending_check_capacity": continuous.get("pending_check_capacity"),
         "pending_check_overflow_count": continuous.get("pending_check_overflow_count"),
-        "pending_check_overflow_identity": continuous.get(
-            "pending_check_overflow_identity"
-        ),
+        "pending_check_overflow_identity": continuous.get("pending_check_overflow_identity"),
         "counts": counts,
         "stale_evidence_count": continuous.get("stale_evidence_count"),
         "active_verification_tier": continuous.get("active_verification_tier"),
@@ -1099,7 +1094,9 @@ class _ContinuousEventIngress:
                 try:
                     self.events.put_nowait(event)
                 except queue.Full:
-                    self.failure = "Language Service event ingress reached its bounded queue capacity"
+                    self.failure = (
+                        "Language Service event ingress reached its bounded queue capacity"
+                    )
                     self.stop_event.set()
                     return
                 self.cursor = cursor
@@ -1361,14 +1358,10 @@ class ContinuousSupervisor:
             )
             runner = getattr(getattr(self, "forge", None), "_executor", None)
             cancel = getattr(runner, "cancel_generation", None)
-            cancellation = (
-                cancel(work_generation) if callable(cancel) else {"handle_found": False}
-            )
+            cancellation = cancel(work_generation) if callable(cancel) else {"handle_found": False}
             job["cancellation_requested"] = True
             job["cancellation_generation"] = observed_generation
-            job["cancellation_event_to_decision_seconds"] = round(
-                decision_at - event_arrived, 6
-            )
+            job["cancellation_event_to_decision_seconds"] = round(decision_at - event_arrived, 6)
             job["cancellation_native_transition_seconds"] = round(
                 decision_at - transition_started, 6
             )
@@ -1460,16 +1453,14 @@ class ContinuousSupervisor:
             raise ForgeError(
                 "NATIVE_CONTINUOUS_UNAVAILABLE",
                 "continuous resource transitions require the canonical MNCS Forge core",
-        )
+            )
         generation = int(event.get("current_generation", 0))
         selected_work_generation = generation if work_generation is None else work_generation
         identity = self._pending_identity(selected_work_generation, candidate, verifier_id)
         return transition(
             {
                 "current_generation": (
-                    self.current_generation
-                    if current_generation is None
-                    else current_generation
+                    self.current_generation if current_generation is None else current_generation
                 ),
                 "work_generation": selected_work_generation,
                 "source_identity_matches": source_identity_matches,
@@ -1551,9 +1542,7 @@ class ContinuousSupervisor:
         self, event: dict[str, object], candidate: str, verifier_id: str
     ) -> None:
         self.pending.pop(
-            self._pending_identity(
-                int(event.get("current_generation", 0)), candidate, verifier_id
-            ),
+            self._pending_identity(int(event.get("current_generation", 0)), candidate, verifier_id),
             None,
         )
 
@@ -2378,9 +2367,7 @@ class ContinuousSupervisor:
                     outcome=outcome,
                     evidence_status=evidence_status,
                     has_outcome=True,
-                    queue_remaining=(
-                        len(selected_ids) - index - 1 + len(capacity_deferred)
-                    ),
+                    queue_remaining=(len(selected_ids) - index - 1 + len(capacity_deferred)),
                     resource_outcome_observed=resource_outcome_observed,
                 )
                 if transition.disposition == "Resolve":
@@ -2449,9 +2436,7 @@ class ContinuousSupervisor:
                     outcome=str(outcome),
                     evidence_status=evidence_status,
                     has_outcome=True,
-                    queue_remaining=(
-                        len(selected_ids) - index - 1 + len(capacity_deferred)
-                    ),
+                    queue_remaining=(len(selected_ids) - index - 1 + len(capacity_deferred)),
                     resource_outcome_observed=resource_outcome_observed,
                 )
                 if transition.disposition in {"CancelStale", "DiscardStale"}:
@@ -2531,9 +2516,7 @@ class ContinuousSupervisor:
                     outcome=str(outcome),
                     evidence_status="Unknown",
                     has_outcome=True,
-                    queue_remaining=(
-                        len(selected_ids) - index - 1 + len(capacity_deferred)
-                    ),
+                    queue_remaining=(len(selected_ids) - index - 1 + len(capacity_deferred)),
                     resource_outcome_observed=resource_outcome_observed,
                     resource_gate_closed=gate_closed,
                 )
@@ -2737,11 +2720,7 @@ class ContinuousSupervisor:
             }
         freshness = self._native_completed_freshness(
             event,
-            candidate=(
-                configured_candidate
-                if isinstance(configured_candidate, str)
-                else "event"
-            ),
+            candidate=(configured_candidate if isinstance(configured_candidate, str) else "event"),
             verifier_id="continuous-event-result",
             observed_generation=int(current.get("generation", generation)),
         )
@@ -3007,9 +2986,7 @@ class ContinuousSupervisor:
                 )
                 self._record_status("UNKNOWN")
         if events:
-            observed_generation = max(
-                int(event.get("current_generation", 0)) for event in events
-            )
+            observed_generation = max(int(event.get("current_generation", 0)) for event in events)
             self.current_generation = max(self.current_generation, observed_generation)
         expected_cursor = self.current_cursor + 1
         for event in events:

@@ -1154,9 +1154,7 @@ class MicroVerifierService:
                 **dict(session.observation.resource_observations),
             }
         if resource_evidence:
-            fields["extensions"] = {
-                "mncs_forge": {"resource_evidence": resource_evidence}
-            }
+            fields["extensions"] = {"mncs_forge": {"resource_evidence": resource_evidence}}
         if self.mode == "evaluator" and disclosure == "status-only":
             redact_status_only_result(fields)
         result = new_record(RecordType.VERIFIER_RESULT, fields)

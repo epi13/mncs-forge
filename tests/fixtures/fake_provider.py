@@ -59,13 +59,7 @@ def main() -> int:
         }
         print(json.dumps(response, sort_keys=True, separators=(",", ":")))
         return 0
-    status = (
-        "UNKNOWN"
-        if mode == "IDENTITY_DRIFT"
-        else "PASS"
-        if mode == "SECURITY_PASS"
-        else mode
-    )
+    status = "UNKNOWN" if mode == "IDENTITY_DRIFT" else "PASS" if mode == "SECURITY_PASS" else mode
     if mode == "PROTECTED_CHECK":
         status = "FAIL" if Path("protected/holdout.txt").exists() else "PASS"
     if mode == "WITNESS":

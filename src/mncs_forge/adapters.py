@@ -333,7 +333,10 @@ class LocalProcessRunner:
         if self.resource_envelope is not None and not self.resource_envelope.available:
             error = ForgeError(
                 "RESOURCE_ENVELOPE_UNAVAILABLE",
-                str(self.resource_envelope.status().get("limitation") or "resource envelope unavailable"),
+                str(
+                    self.resource_envelope.status().get("limitation")
+                    or "resource envelope unavailable"
+                ),
                 details={"resource_evidence": self.resource_envelope.status()},
             )
             builder.failed(error)
@@ -795,10 +798,7 @@ class LocalProjectObserver:
         if evaluator:
             visible_keys.append("protected")
         sources = [
-            source
-            for key in visible_keys
-            for source in self.config.paths(key)
-            if source.exists()
+            source for key in visible_keys for source in self.config.paths(key) if source.exists()
         ]
         try:
             self._check_workspace_bound(

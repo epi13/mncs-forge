@@ -305,9 +305,7 @@ def main(argv: list[str] | None = None) -> int:
         subject_identity = "sha256:" + canonical_sha256(subject_material)
         cache_root = ROOT / ".mncs/cache/compiler-vm-loop"
         cache_root.mkdir(mode=0o700, parents=True, exist_ok=True)
-        runtime_cache = Path(
-            tempfile.mkdtemp(prefix="execution-", dir=cache_root)
-        )
+        runtime_cache = Path(tempfile.mkdtemp(prefix="execution-", dir=cache_root))
         policy_cache = runtime_cache / "forge-policy"
         native_cache = runtime_cache / "forge-native"
         task_cache = runtime_cache / "compiler-vm-task"
@@ -382,29 +380,31 @@ def main(argv: list[str] | None = None) -> int:
             run = forge.development_checks_run(["compiler-vm-work"])
             results = run.get("results")
             if run.get("aggregate_status") != "PASS":
-                summaries = [
-                    {
-                        key: result.get(key)
-                        for key in (
-                            "status",
-                            "returncode",
-                            "witnesses_or_counterexamples",
-                            "limitations",
-                            "stderr_diagnostic",
-                        )
-                    }
-                    for result in results[:1]
-                    if isinstance(result, dict)
-                ] if isinstance(results, list) else []
+                summaries = (
+                    [
+                        {
+                            key: result.get(key)
+                            for key in (
+                                "status",
+                                "returncode",
+                                "witnesses_or_counterexamples",
+                                "limitations",
+                                "stderr_diagnostic",
+                            )
+                        }
+                        for result in results[:1]
+                        if isinstance(result, dict)
+                    ]
+                    if isinstance(results, list)
+                    else []
+                )
                 failure = {
                     "schema_version": "mncs.forge.compiler-vm-failure/1",
                     "aggregate_status": run.get("aggregate_status"),
                     "results": summaries,
                 }
                 write_output("forge-failure.json", failure)
-                diagnostic = json.dumps(
-                    failure, sort_keys=True, separators=(",", ":")
-                )[:1536]
+                diagnostic = json.dumps(failure, sort_keys=True, separators=(",", ":"))[:1536]
                 raise RuntimeError("Forge workflow did not return PASS: " + diagnostic)
             if (
                 not isinstance(results, list)
@@ -425,11 +425,9 @@ def main(argv: list[str] | None = None) -> int:
                 )
             binding, receipt = receipt_from_forge(forge)
             receipt_subject = receipt.get("subject")
-            if (
-                not isinstance(receipt_subject, dict)
-                or receipt_subject.get("canonical_sha256")
-                != subject_identity.removeprefix("sha256:")
-            ):
+            if not isinstance(receipt_subject, dict) or receipt_subject.get(
+                "canonical_sha256"
+            ) != subject_identity.removeprefix("sha256:"):
                 raise RuntimeError(
                     "Forge receipt subject does not match the selected Compiler task"
                 )

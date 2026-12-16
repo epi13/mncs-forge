@@ -173,9 +173,8 @@ def run_bounded(
             ) from failure
         assert result is not None
         command_returncode = facts.get("native_execution_returncode")
-        if (
-            facts.get("native_execution_returncode_available") is not True
-            or not isinstance(command_returncode, int)
+        if facts.get("native_execution_returncode_available") is not True or not isinstance(
+            command_returncode, int
         ):
             raise ForgeError(
                 "RESOURCE_EXECUTION_UNKNOWN",

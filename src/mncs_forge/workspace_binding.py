@@ -56,14 +56,16 @@ def _candidate_configs(workspace: Path) -> list[Path]:
             raise ForgeError(
                 "WORKSPACE_RESOLUTION_LIMIT",
                 f"workspace scan exceeds {_MAX_SEARCHED_DIRECTORIES} directories",
-                details={"workspace": str(workspace), "maximum_directories": _MAX_SEARCHED_DIRECTORIES},
+                details={
+                    "workspace": str(workspace),
+                    "maximum_directories": _MAX_SEARCHED_DIRECTORIES,
+                },
             )
         current_path = Path(current)
         directories[:] = sorted(
             name
             for name in directories
-            if name not in _SKIP_DIRECTORIES
-            and not (current_path / name).is_symlink()
+            if name not in _SKIP_DIRECTORIES and not (current_path / name).is_symlink()
         )
         depth = len(current_path.relative_to(workspace).parts)
         if depth >= _MAX_SEARCH_DEPTH and directories:
@@ -85,7 +87,10 @@ def _candidate_configs(workspace: Path) -> list[Path]:
                 raise ForgeError(
                     "WORKSPACE_RESOLUTION_LIMIT",
                     f"workspace contains more than {_MAX_CONFIG_CANDIDATES} Forge configurations",
-                    details={"workspace": str(workspace), "maximum_configs": _MAX_CONFIG_CANDIDATES},
+                    details={
+                        "workspace": str(workspace),
+                        "maximum_configs": _MAX_CONFIG_CANDIDATES,
+                    },
                 )
     return found
 
@@ -105,7 +110,9 @@ def resolve_workspace_config(
     try:
         root = Path(workspace).expanduser().resolve(strict=True)
     except OSError as error:
-        raise ForgeError("WORKSPACE_NOT_FOUND", f"workspace cannot be resolved: {workspace}") from error
+        raise ForgeError(
+            "WORKSPACE_NOT_FOUND", f"workspace cannot be resolved: {workspace}"
+        ) from error
     if not root.is_dir():
         raise ForgeError("WORKSPACE_NOT_DIRECTORY", f"workspace is not a directory: {root}")
     if explicit_config is not None:

@@ -68,7 +68,10 @@ class ProviderError(RuntimeError):
 
 def json_bytes(value: object) -> bytes:
     return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
         allow_nan=False,
     ).encode("utf-8")
 
@@ -88,7 +91,8 @@ def read_bounded_regular_file(path: Path, *, byte_limit: int, label: str) -> byt
     descriptor: int | None = None
     try:
         descriptor = os.open(
-            path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+            path,
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
         )
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
@@ -112,9 +116,12 @@ def read_bounded_regular_file(path: Path, *, byte_limit: int, label: str) -> byt
 
 
 def required_identity(value: Any, label: str) -> str:
-    if (not isinstance(value, str) or len(value) != 71
-            or not value.startswith("sha256:")
-            or any(ch not in "0123456789abcdef" for ch in value[7:])):
+    if (
+        not isinstance(value, str)
+        or len(value) != 71
+        or not value.startswith("sha256:")
+        or any(ch not in "0123456789abcdef" for ch in value[7:])
+    ):
         raise ProviderError(f"{label} is not a SHA-256 identity")
     return value
 
@@ -129,8 +136,13 @@ def input_build() -> tuple[dict[str, Any], dict[str, Any]]:
     except json.JSONDecodeError as error:
         raise ProviderError("Environment input-artifact manifest is invalid JSON") from error
     rows = manifest.get("artifacts") if isinstance(manifest, dict) else None
-    if (not isinstance(manifest, dict) or manifest.get("schema_version") != INPUT_SCHEMA
-            or not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)):
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema_version") != INPUT_SCHEMA
+        or not isinstance(rows, list)
+        or len(rows) != 1
+        or not isinstance(rows[0], dict)
+    ):
         raise ProviderError("native application execution accepts one bounded Store input")
     row = rows[0]
     expected = {
@@ -141,12 +153,18 @@ def input_build() -> tuple[dict[str, Any], dict[str, Any]]:
     if any(row.get(key) != value for key, value in expected.items()):
         raise ProviderError("native application execution received an unexpected Compiler artifact")
     binding_id = row.get("binding_id")
-    if (not isinstance(binding_id, str) or not binding_id.startswith("cap_")
-            or len(binding_id) > 128):
+    if (
+        not isinstance(binding_id, str)
+        or not binding_id.startswith("cap_")
+        or len(binding_id) > 128
+    ):
         raise ProviderError("Compiler build binding identity is malformed")
     relative = Path(str(row.get("local_path", "")))
-    if (relative.is_absolute() or not relative.parts
-            or any(part in {"", ".", ".."} for part in relative.parts)):
+    if (
+        relative.is_absolute()
+        or not relative.parts
+        or any(part in {"", ".", ".."} for part in relative.parts)
+    ):
         raise ProviderError("Environment input-artifact path is invalid")
     root_path = Path(raw_root)
     if root_path.is_symlink():
@@ -168,13 +186,14 @@ def input_build() -> tuple[dict[str, Any], dict[str, Any]]:
         raise ProviderError("Environment input artifact could not be read") from error
     if len(data) > BUILD_INPUT_LIMIT_BYTES:
         limit_mib = BUILD_INPUT_LIMIT_BYTES // (1024 * 1024)
-        raise ProviderError(
-            f"Compiler build artifact exceeds the {limit_mib} MiB input bound"
-        )
+        raise ProviderError(f"Compiler build artifact exceeds the {limit_mib} MiB input bound")
     digest = hashlib.sha256(data).hexdigest()
-    if (len(data) != row.get("byte_count") or digest != row.get("sha256")
-            or not isinstance(row.get("store_reference"), str)
-            or not row["store_reference"]):
+    if (
+        len(data) != row.get("byte_count")
+        or digest != row.get("sha256")
+        or not isinstance(row.get("store_reference"), str)
+        or not row["store_reference"]
+    ):
         raise ProviderError("Compiler build artifact bytes differ from canonical Store provenance")
     try:
         build = json.loads(data)
@@ -195,7 +214,9 @@ def input_build() -> tuple[dict[str, Any], dict[str, Any]]:
 
 def validate_build(build: dict[str, Any]) -> None:
     if build.get("schema_version") not in BUILD_SCHEMAS or build.get("status") != "verified":
-        raise ProviderError("Compiler did not provide a supported verified application-build result")
+        raise ProviderError(
+            "Compiler did not provide a supported verified application-build result"
+        )
     entry = build.get("entry")
     interface = entry.get("interface") if isinstance(entry, dict) else None
     artifact = build.get("artifact")
@@ -203,29 +224,34 @@ def validate_build(build: dict[str, Any]) -> None:
     compatibility = build.get("execution_target_compatibility")
     dispatch = build.get("capability_dispatch")
     types = interface.get("types") if isinstance(interface, dict) else None
-    if (not isinstance(entry, dict) or entry.get("status") != "verified"
-            or not isinstance(interface, dict)
-            or interface.get("schema_version") != "mncs.compiler.callable-interface/1"
-            or interface.get("status") != "verified"
-            or not isinstance(interface.get("signature"), dict)
-            or not isinstance(types, dict)
-            or types.get("status") != "verified"
-            or types.get("unresolved_references") != []
-            or not isinstance(artifact, dict)
-            or artifact.get("schema_version") != VM_ARTIFACT_SCHEMA
-            or not isinstance(value, dict)
-            or value.get("schema_version") != VM_ARTIFACT_SCHEMA
-            or artifact.get("identity") != value.get("artifact_id")
-            or artifact.get("unresolved_obligations") != []
-            or not isinstance(compatibility, dict)
-            or compatibility.get("target") != "mncs-vm-0.1"
-            or compatibility.get("status") != "verified"
-            or compatibility.get("compatible") is not True
-            or not isinstance(dispatch, dict)
-            or dispatch.get("status") != "verified"
-            or dispatch.get("unresolved_obligations") != []
-            or build.get("unresolved_obligations") != []):
-        raise ProviderError("Compiler artifact, callable, target, or capability closure is unresolved")
+    if (
+        not isinstance(entry, dict)
+        or entry.get("status") != "verified"
+        or not isinstance(interface, dict)
+        or interface.get("schema_version") != "mncs.compiler.callable-interface/1"
+        or interface.get("status") != "verified"
+        or not isinstance(interface.get("signature"), dict)
+        or not isinstance(types, dict)
+        or types.get("status") != "verified"
+        or types.get("unresolved_references") != []
+        or not isinstance(artifact, dict)
+        or artifact.get("schema_version") != VM_ARTIFACT_SCHEMA
+        or not isinstance(value, dict)
+        or value.get("schema_version") != VM_ARTIFACT_SCHEMA
+        or artifact.get("identity") != value.get("artifact_id")
+        or artifact.get("unresolved_obligations") != []
+        or not isinstance(compatibility, dict)
+        or compatibility.get("target") != "mncs-vm-0.1"
+        or compatibility.get("status") != "verified"
+        or compatibility.get("compatible") is not True
+        or not isinstance(dispatch, dict)
+        or dispatch.get("status") != "verified"
+        or dispatch.get("unresolved_obligations") != []
+        or build.get("unresolved_obligations") != []
+    ):
+        raise ProviderError(
+            "Compiler artifact, callable, target, or capability closure is unresolved"
+        )
     source_snapshot = build.get("source_snapshot")
     dependency_graph = build.get("dependency_graph")
     if not isinstance(source_snapshot, dict) or not isinstance(dependency_graph, dict):
@@ -258,23 +284,32 @@ def read_call(argv: list[str], build: dict[str, Any]) -> dict[str, Any]:
         raise ProviderError("typed application call is invalid JSON") from error
     arguments = call.get("arguments") if isinstance(call, dict) else None
     expected = build["entry"]["interface"]["signature"]["inputs"]
-    if (not isinstance(call, dict)
-            or set(call) not in ({"arguments"}, {"arguments", "capability_providers"})
-            or not isinstance(arguments, list) or len(arguments) != len(expected)):
+    if (
+        not isinstance(call, dict)
+        or set(call) not in ({"arguments"}, {"arguments", "capability_providers"})
+        or not isinstance(arguments, list)
+        or len(arguments) != len(expected)
+    ):
         raise ProviderError("typed application call does not match the selected callable arity")
     if canonical != encoded:
         raise ProviderError("typed application call JSON is not canonical")
     providers = call.get("capability_providers", [])
     if not isinstance(providers, list) or len(providers) > 2:
-        raise ProviderError("native application execution accepts at most two bounded capability providers")
+        raise ProviderError(
+            "native application execution accepts at most two bounded capability providers"
+        )
     provider_identities: set[str] = set()
     for provider in providers:
         if not isinstance(provider, dict):
             raise ProviderError("capability provider manifest is invalid")
         schema = provider.get("schema_version")
         capability = provider.get("capability_identity")
-        if (not isinstance(capability, str) or not capability.strip()
-                or len(capability) > 1024 or capability in provider_identities):
+        if (
+            not isinstance(capability, str)
+            or not capability.strip()
+            or len(capability) > 1024
+            or capability in provider_identities
+        ):
             raise ProviderError("capability provider identity is invalid or duplicated")
         provider_identities.add(capability)
         if schema in {
@@ -282,27 +317,47 @@ def read_call(argv: list[str], build: dict[str, Any]) -> dict[str, Any]:
             FORGE_STRUCTURED_PROVIDER_MULTI_OUTPUT_SCHEMA,
         }:
             expected_fields = (
-                {"schema_version", "capability_identity", "input_schema", "input_value", "output_schema"}
+                {
+                    "schema_version",
+                    "capability_identity",
+                    "input_schema",
+                    "input_value",
+                    "output_schema",
+                }
                 if schema == FORGE_STRUCTURED_PROVIDER_SCHEMA
-                else {"schema_version", "capability_identity", "input_schema", "input_value", "output_schemas"}
+                else {
+                    "schema_version",
+                    "capability_identity",
+                    "input_schema",
+                    "input_value",
+                    "output_schemas",
+                }
             )
-            if (set(provider) != expected_fields
-                    or not isinstance(provider.get("input_schema"), str)
-                    or not provider["input_schema"].strip()
-                    or len(provider["input_schema"]) > 128
-                    or not isinstance(provider.get("input_value"), dict)):
+            if (
+                set(provider) != expected_fields
+                or not isinstance(provider.get("input_schema"), str)
+                or not provider["input_schema"].strip()
+                or len(provider["input_schema"]) > 128
+                or not isinstance(provider.get("input_value"), dict)
+            ):
                 raise ProviderError("structured-file capability provider manifest is invalid")
             output_schemas = (
                 [provider["output_schema"]]
                 if schema == FORGE_STRUCTURED_PROVIDER_SCHEMA
                 else provider["output_schemas"]
             )
-            if (not isinstance(output_schemas, list)
-                    or not 1 <= len(output_schemas) <= 4
-                    or any(not isinstance(item, str) or not item.strip() or len(item) > 128
-                           for item in output_schemas)
-                    or len(set(output_schemas)) != len(output_schemas)):
-                raise ProviderError("structured-file capability output schemas are invalid or duplicated")
+            if (
+                not isinstance(output_schemas, list)
+                or not 1 <= len(output_schemas) <= 4
+                or any(
+                    not isinstance(item, str) or not item.strip() or len(item) > 128
+                    for item in output_schemas
+                )
+                or len(set(output_schemas)) != len(output_schemas)
+            ):
+                raise ProviderError(
+                    "structured-file capability output schemas are invalid or duplicated"
+                )
             if len(json_bytes(provider["input_value"])) > MAX_CAPABILITY_PROVIDER_INPUT_BYTES:
                 raise ProviderError("structured-file capability input exceeds its 2 MiB bound")
         elif schema == FORGE_STRUCTURED_DIGEST_PROVIDER_SCHEMA:
@@ -314,7 +369,9 @@ def read_call(argv: list[str], build: dict[str, Any]) -> dict[str, Any]:
 
 
 def capability_provider_binding(
-    provider: dict[str, Any], build: dict[str, Any], invocation_root: Path,
+    provider: dict[str, Any],
+    build: dict[str, Any],
+    invocation_root: Path,
     arguments: list[Any],
 ) -> tuple[list[Any], str, Path, dict[str, Any]]:
     """Stage a bounded provider configuration after verifying Compiler dispatch."""
@@ -330,50 +387,90 @@ def capability_provider_binding(
     requirements = artifact.get("requirements")
     required = requirements.get("capabilities") if isinstance(requirements, dict) else None
     if not isinstance(required, list) or capability not in required:
-        raise ProviderError("structured-file provider identity is absent from the admitted artifact")
+        raise ProviderError(
+            "structured-file provider identity is absent from the admitted artifact"
+        )
     dispatch = build.get("capability_dispatch", {}).get("bindings", [])
-    rows = [row for row in dispatch if isinstance(row, dict)
-            and row.get("capability_identity") == capability]
-    aliases = {row.get("runtime_capability_key") for row in rows
-               if isinstance(row.get("runtime_capability_key"), str)}
+    rows = [
+        row
+        for row in dispatch
+        if isinstance(row, dict) and row.get("capability_identity") == capability
+    ]
+    aliases = {
+        row.get("runtime_capability_key")
+        for row in rows
+        if isinstance(row.get("runtime_capability_key"), str)
+    }
     operations = [row.get("operation") for row in rows]
-    if (len(rows) < 2 or len(aliases) != 1
-            or any(row.get("runtime_key_kind") != "source-alias" for row in rows)
-            or set(operations) != {"structured_read", "structured_write"}
-            or len({json_bytes(row) for row in rows}) != len(rows)):
+    if (
+        len(rows) < 2
+        or len(aliases) != 1
+        or any(row.get("runtime_key_kind") != "source-alias" for row in rows)
+        or set(operations) != {"structured_read", "structured_write"}
+        or len({json_bytes(row) for row in rows}) != len(rows)
+    ):
         raise ProviderError("Compiler capability dispatch does not verify one read/write alias")
     alias = next(iter(aliases))
-    if (not alias or len(alias) > 128
-            or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
-                   for char in alias)):
+    if (
+        not alias
+        or len(alias) > 128
+        or any(
+            char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+            for char in alias
+        )
+    ):
         raise ProviderError("Compiler capability dispatch alias is malformed")
 
     interface = build["entry"]["interface"]
     type_rows = interface.get("types", {}).get("records", [])
-    app_context = next((row for row in type_rows if isinstance(row, dict)
-                        and row.get("name") == "ApplicationContext"), None)
+    app_context = next(
+        (
+            row
+            for row in type_rows
+            if isinstance(row, dict) and row.get("name") == "ApplicationContext"
+        ),
+        None,
+    )
     if not isinstance(app_context, dict) or not isinstance(app_context.get("identity"), str):
-        raise ProviderError("structured-file provider requires the verified ApplicationContext record")
+        raise ProviderError(
+            "structured-file provider requires the verified ApplicationContext record"
+        )
     signature_inputs = interface.get("signature", {}).get("inputs", [])
-    if (not isinstance(signature_inputs, list) or len(signature_inputs) != 1
-            or not isinstance(signature_inputs[0], dict)
-            or signature_inputs[0].get("type") != app_context["identity"]):
-        raise ProviderError("structured-file provider callable must accept verified ApplicationContext")
+    if (
+        not isinstance(signature_inputs, list)
+        or len(signature_inputs) != 1
+        or not isinstance(signature_inputs[0], dict)
+        or signature_inputs[0].get("type") != app_context["identity"]
+    ):
+        raise ProviderError(
+            "structured-file provider callable must accept verified ApplicationContext"
+        )
     if len(arguments) != 1 or not isinstance(arguments[0], dict):
-        raise ProviderError("structured-file provider requires one typed ApplicationContext argument")
+        raise ProviderError(
+            "structured-file provider requires one typed ApplicationContext argument"
+        )
     record = arguments[0].get("record")
-    if (not isinstance(record, dict) or record.get("name") != "ApplicationContext"
-            or record.get("type_identity") != app_context["identity"]
-            or not isinstance(record.get("fields"), list)):
+    if (
+        not isinstance(record, dict)
+        or record.get("name") != "ApplicationContext"
+        or record.get("type_identity") != app_context["identity"]
+        or not isinstance(record.get("fields"), list)
+    ):
         raise ProviderError("typed call does not contain the verified ApplicationContext record")
     fields: dict[str, Any] = {}
     for row in record["fields"]:
-        if (not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str)
-                or row[0] in fields):
+        if (
+            not isinstance(row, list)
+            or len(row) != 2
+            or not isinstance(row[0], str)
+            or row[0] in fields
+        ):
             raise ProviderError("ApplicationContext fields are malformed or duplicated")
         fields[row[0]] = row[1]
     argv_value = fields.get("argv")
-    argv_entries = argv_value.get("sequence", {}).get("values") if isinstance(argv_value, dict) else None
+    argv_entries = (
+        argv_value.get("sequence", {}).get("values") if isinstance(argv_value, dict) else None
+    )
     output_schemas = (
         [provider["output_schema"]]
         if provider["schema_version"] == FORGE_STRUCTURED_PROVIDER_SCHEMA
@@ -381,11 +478,16 @@ def capability_provider_binding(
     )
     expected_path_count = len(output_schemas) + 1
     if not isinstance(argv_entries, list) or len(argv_entries) != expected_path_count:
-        raise ProviderError("ApplicationContext argv must match the request and declared result files")
+        raise ProviderError(
+            "ApplicationContext argv must match the request and declared result files"
+        )
     argv_count_field = fields.get("argv_count")
     argv_count = argv_count_field.get("integer") if isinstance(argv_count_field, dict) else None
-    if (not isinstance(argv_count, dict) or argv_count.get("value") != expected_path_count
-            or argv_count.get("type") != {"bits": 64, "signed": False}):
+    if (
+        not isinstance(argv_count, dict)
+        or argv_count.get("value") != expected_path_count
+        or argv_count.get("type") != {"bits": 64, "signed": False}
+    ):
         raise ProviderError("ApplicationContext argv_count must match its provider paths")
 
     names: list[str] = []
@@ -403,12 +505,20 @@ def capability_provider_binding(
                 path_bytes.append(byte)
             path_text = bytes(path_bytes).decode("utf-8")
         except (KeyError, TypeError, ValueError, UnicodeDecodeError) as error:
-            raise ProviderError("ApplicationContext provider path is not valid UTF-8 bytes") from error
+            raise ProviderError(
+                "ApplicationContext provider path is not valid UTF-8 bytes"
+            ) from error
         path = Path(path_text)
-        if (path.is_absolute() or len(path.parts) != 1 or path.name in {"", ".", ".."}
-                or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
-                       for char in path.name)
-                or len(path.name) > 64):
+        if (
+            path.is_absolute()
+            or len(path.parts) != 1
+            or path.name in {"", ".", ".."}
+            or any(
+                char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+                for char in path.name
+            )
+            or len(path.name) > 64
+        ):
             raise ProviderError("ApplicationContext provider paths must be safe file names")
         names.append(path.name)
     if len(set(names)) != len(names):
@@ -418,14 +528,19 @@ def capability_provider_binding(
     provider_root.mkdir(mode=0o700)
     input_path = provider_root / names[0]
     output_paths = [provider_root / name for name in names[1:]]
-    if any(len(str(path).encode("utf-8")) > 1024
-           for path in (input_path, *output_paths, provider_root)):
-        raise ProviderError("private capability paths exceed the verified ApplicationContext bounds")
+    if any(
+        len(str(path).encode("utf-8")) > 1024 for path in (input_path, *output_paths, provider_root)
+    ):
+        raise ProviderError(
+            "private capability paths exceed the verified ApplicationContext bounds"
+        )
     input_bytes = json_bytes(provider["input_value"])
     if len(input_bytes) > MAX_CAPABILITY_PROVIDER_INPUT_BYTES:
         raise ProviderError("structured-file capability input exceeds its 2 MiB bound")
     descriptor = os.open(
-        input_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600,
+        input_path,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+        0o600,
     )
     with os.fdopen(descriptor, "wb") as stream:
         stream.write(input_bytes)
@@ -455,7 +570,9 @@ def capability_provider_binding(
         }
     config_bytes = json_bytes(provider_config)
     descriptor = os.open(
-        config_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600,
+        config_path,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+        0o600,
     )
     with os.fdopen(descriptor, "wb") as stream:
         stream.write(config_bytes)
@@ -464,32 +581,50 @@ def capability_provider_binding(
 
     mapped = json.loads(json.dumps(arguments))
     mapped_record = mapped[0]["record"]
-    new_argv = {"sequence": {"values": [
-        {"sequence": {"values": [{"byte": {"value": byte}} for byte in str(path).encode("utf-8")]}}
-        for path in (input_path, *output_paths)
-    ]}}
+    new_argv = {
+        "sequence": {
+            "values": [
+                {
+                    "sequence": {
+                        "values": [{"byte": {"value": byte}} for byte in str(path).encode("utf-8")]
+                    }
+                }
+                for path in (input_path, *output_paths)
+            ]
+        }
+    }
     mapped_fields = {row[0]: row for row in mapped_record["fields"]}
     mapped_fields["argv"][1] = new_argv
     if "current_dir" in mapped_fields:
         mapped_fields["current_dir"][1] = {
-            "sequence": {"values": [{"byte": {"value": byte}}
-                                      for byte in str(provider_root).encode("utf-8")]}
+            "sequence": {
+                "values": [{"byte": {"value": byte}} for byte in str(provider_root).encode("utf-8")]
+            }
         }
-    return mapped, alias, config_path, {
-        "capability_identity": capability,
-        "runtime_dispatch_alias": alias,
-        "operations": ["structured_read", "structured_write"],
-        "input_schema": provider["input_schema"],
-        "output_schemas": output_schemas,
-        "input_sha256": hashlib.sha256(input_bytes).hexdigest(),
-        **({"output_schema": output_schemas[0], "output_path": output_paths[0]}
-           if provider["schema_version"] == FORGE_STRUCTURED_PROVIDER_SCHEMA
-           else {"output_paths": output_paths}),
-    }
+    return (
+        mapped,
+        alias,
+        config_path,
+        {
+            "capability_identity": capability,
+            "runtime_dispatch_alias": alias,
+            "operations": ["structured_read", "structured_write"],
+            "input_schema": provider["input_schema"],
+            "output_schemas": output_schemas,
+            "input_sha256": hashlib.sha256(input_bytes).hexdigest(),
+            **(
+                {"output_schema": output_schemas[0], "output_path": output_paths[0]}
+                if provider["schema_version"] == FORGE_STRUCTURED_PROVIDER_SCHEMA
+                else {"output_paths": output_paths}
+            ),
+        },
+    )
 
 
 def structured_digest_provider_binding(
-    provider: dict[str, Any], build: dict[str, Any], invocation_root: Path,
+    provider: dict[str, Any],
+    build: dict[str, Any],
+    invocation_root: Path,
     arguments: list[Any],
 ) -> tuple[list[Any], str, Path, dict[str, Any]]:
     """Bind one digest alias to the exact verified artifact capability."""
@@ -498,21 +633,37 @@ def structured_digest_provider_binding(
     requirements = artifact.get("requirements")
     required = requirements.get("capabilities") if isinstance(requirements, dict) else None
     if not isinstance(required, list) or capability not in required:
-        raise ProviderError("structured-digest provider identity is absent from the admitted artifact")
+        raise ProviderError(
+            "structured-digest provider identity is absent from the admitted artifact"
+        )
     dispatch = build.get("capability_dispatch", {}).get("bindings", [])
-    rows = [row for row in dispatch if isinstance(row, dict)
-            and row.get("capability_identity") == capability]
-    aliases = {row.get("runtime_capability_key") for row in rows
-               if isinstance(row.get("runtime_capability_key"), str)}
-    if (not rows or len(aliases) != 1
-            or any(row.get("runtime_key_kind") != "source-alias" for row in rows)
-            or any(row.get("operation") != "structured_digest" for row in rows)
-            or len({json_bytes(row) for row in rows}) != len(rows)):
+    rows = [
+        row
+        for row in dispatch
+        if isinstance(row, dict) and row.get("capability_identity") == capability
+    ]
+    aliases = {
+        row.get("runtime_capability_key")
+        for row in rows
+        if isinstance(row.get("runtime_capability_key"), str)
+    }
+    if (
+        not rows
+        or len(aliases) != 1
+        or any(row.get("runtime_key_kind") != "source-alias" for row in rows)
+        or any(row.get("operation") != "structured_digest" for row in rows)
+        or len({json_bytes(row) for row in rows}) != len(rows)
+    ):
         raise ProviderError("Compiler capability dispatch does not verify one digest alias")
     alias = next(iter(aliases))
-    if (not alias or len(alias) > 128
-            or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
-                   for char in alias)):
+    if (
+        not alias
+        or len(alias) > 128
+        or any(
+            char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+            for char in alias
+        )
+    ):
         raise ProviderError("Compiler capability dispatch alias is malformed")
     artifact_identity = build["artifact"].get("identity")
     required_identity(artifact_identity, "artifact identity")
@@ -526,17 +677,24 @@ def structured_digest_provider_binding(
         "capability_identity": capability,
     }
     descriptor = os.open(
-        config_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600,
+        config_path,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+        0o600,
     )
     with os.fdopen(descriptor, "wb") as stream:
         stream.write(json_bytes(provider_config))
         stream.flush()
         os.fsync(stream.fileno())
-    return arguments, alias, config_path, {
-        "capability_identity": capability,
-        "runtime_dispatch_alias": alias,
-        "operations": ["structured_digest"],
-    }
+    return (
+        arguments,
+        alias,
+        config_path,
+        {
+            "capability_identity": capability,
+            "runtime_dispatch_alias": alias,
+            "operations": ["structured_digest"],
+        },
+    )
 
 
 def selected_runtime() -> dict[str, Any]:
@@ -546,7 +704,9 @@ def selected_runtime() -> dict[str, Any]:
         vm_root = Path(os.environ["MNCS_VM_CHECKOUT"]).resolve(strict=True)
         vm = Path(os.environ["MNCS_VM_BIN"]).resolve(strict=True)
     except (KeyError, OSError) as error:
-        raise ProviderError("Compiler and canonical VM toolchain bindings are unavailable") from error
+        raise ProviderError(
+            "Compiler and canonical VM toolchain bindings are unavailable"
+        ) from error
     for path, parent, label in (
         (compiler_probe, compiler_root, "selected Compiler probe"),
         (vm, vm_root, "selected canonical VM"),
@@ -556,24 +716,44 @@ def selected_runtime() -> dict[str, Any]:
     try:
         compiler_head = subprocess.run(
             ["git", "-C", str(compiler_root), "rev-parse", "HEAD"],
-            check=True, capture_output=True, text=True, timeout=5,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
         ).stdout.strip()
         vm_head = subprocess.run(
             ["git", "-C", str(vm_root), "rev-parse", "HEAD"],
-            check=True, capture_output=True, text=True, timeout=5,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
         ).stdout.strip()
-        producer_doc = json.loads(subprocess.run(
-            [str(compiler_probe), "--producer-info"], check=True,
-            capture_output=True, text=True, timeout=10,
-        ).stdout)
-        runtime_doc = json.loads(subprocess.run(
-            [str(vm), "describe"], check=True, capture_output=True,
-            text=True, timeout=10,
-        ).stdout)
+        producer_doc = json.loads(
+            subprocess.run(
+                [str(compiler_probe), "--producer-info"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout
+        )
+        runtime_doc = json.loads(
+            subprocess.run(
+                [str(vm), "describe"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout
+        )
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        raise ProviderError("selected Compiler or canonical VM identity could not be observed") from error
+        raise ProviderError(
+            "selected Compiler or canonical VM identity could not be observed"
+        ) from error
     if runtime_doc.get("artifact_schema") != VM_ARTIFACT_SCHEMA:
-        raise ProviderError("selected VM does not declare the canonical application artifact schema")
+        raise ProviderError(
+            "selected VM does not declare the canonical application artifact schema"
+        )
     required_identity(producer_doc.get("identity"), "selected Compiler producer identity")
     return {
         "compiler": {
@@ -639,25 +819,32 @@ def receipt_from_forge(forge: Forge) -> tuple[dict[str, Any], dict[str, Any]]:
         raise ProviderError("Forge did not persist an execution receipt binding")
     binding = records[-1].payload.to_object_dict()
     receipt = binding.get("mncs_receipt")
-    if (binding.get("receipt_completeness") != "complete"
-            or not isinstance(receipt, dict)
-            or receipt.get("record_type") != "mncs-execution-receipt"
-            or receipt.get("schema_version") != "0.1-experimental"):
+    if (
+        binding.get("receipt_completeness") != "complete"
+        or not isinstance(receipt, dict)
+        or receipt.get("record_type") != "mncs-execution-receipt"
+        or receipt.get("schema_version") != "0.1-experimental"
+    ):
         raise ProviderError("Forge did not produce a complete measured execution receipt")
     identity = receipt.get("receipt_identity")
-    if (not isinstance(identity, str) or identity != canonical_sha256(
-            {key: value for key, value in receipt.items() if key != "receipt_identity"})):
+    if not isinstance(identity, str) or identity != canonical_sha256(
+        {key: value for key, value in receipt.items() if key != "receipt_identity"}
+    ):
         raise ProviderError("Forge receipt identity failed canonical verification")
     extensions = receipt.get("extensions")
     local = extensions.get("forge:local-process") if isinstance(extensions, dict) else None
     resource = local.get("resource_observations") if isinstance(local, dict) else None
     observations = resource.get("resource_observations") if isinstance(resource, dict) else None
     envelope = local.get("resource_envelope") if isinstance(local, dict) else None
-    if (not isinstance(observations, dict)
-            or any(type(observations.get(key)) is not int for key in (
-                "cgroup_memory_peak_bytes", "cpu_time_microseconds", "process_count_peak"))
-            or not isinstance(envelope, dict)
-            or envelope.get("memory_max_bytes") != RESOURCE_ENVELOPE["memory_max_bytes"]):
+    if (
+        not isinstance(observations, dict)
+        or any(
+            type(observations.get(key)) is not int
+            for key in ("cgroup_memory_peak_bytes", "cpu_time_microseconds", "process_count_peak")
+        )
+        or not isinstance(envelope, dict)
+        or envelope.get("memory_max_bytes") != RESOURCE_ENVELOPE["memory_max_bytes"]
+    ):
         raise ProviderError("Forge receipt lacks the required envelope or cgroup measurements")
     return binding, receipt
 
@@ -674,7 +861,11 @@ def main(argv: list[str] | None = None) -> int:
         runtime = selected_runtime()
         build_producer = build.get("producer")
         probe_details = build_producer.get("probe") if isinstance(build_producer, dict) else None
-        build_probe_sha = probe_details.get("probe_executable_sha256") if isinstance(probe_details, dict) else None
+        build_probe_sha = (
+            probe_details.get("probe_executable_sha256")
+            if isinstance(probe_details, dict)
+            else None
+        )
         if build_probe_sha != "sha256:" + runtime["compiler"]["probe_sha256"]:
             raise ProviderError("selected Compiler probe differs from the verified build producer")
         entry = build["entry"]
@@ -701,12 +892,14 @@ def main(argv: list[str] | None = None) -> int:
         if call.get("capability_providers"):
             call_identity_payload["capability_providers"] = call["capability_providers"]
         call_identity = "sha256:" + canonical_sha256(call_identity_payload)
-        subject_identity = "sha256:" + canonical_sha256({
-            "schema_version": "mncs.forge.native-application-subject/1",
-            "application": application_identity,
-            "call_identity": call_identity,
-            "vm_identity": runtime["vm"]["runtime_identity"],
-        })
+        subject_identity = "sha256:" + canonical_sha256(
+            {
+                "schema_version": "mncs.forge.native-application-subject/1",
+                "application": application_identity,
+                "call_identity": call_identity,
+                "vm_identity": runtime["vm"]["runtime_identity"],
+            }
+        )
         cache_root = ROOT / ".mncs" / "cache" / "native-application-executions"
         cache_root.mkdir(mode=0o700, parents=True, exist_ok=True)
         cache_state = cache_root.stat()
@@ -715,8 +908,7 @@ def main(argv: list[str] | None = None) -> int:
         compiler_vm_cache = cache_root / "compiler-vm"
         compiler_vm_cache.mkdir(mode=0o700, exist_ok=True)
         compiler_vm_cache_state = compiler_vm_cache.stat()
-        if (compiler_vm_cache_state.st_uid != os.getuid()
-                or compiler_vm_cache_state.st_mode & 0o077):
+        if compiler_vm_cache_state.st_uid != os.getuid() or compiler_vm_cache_state.st_mode & 0o077:
             raise ProviderError("Forge canonical compiler/VM cache is not private")
         os.environ["MNCS_VM_ARTIFACT_CACHE"] = str(compiler_vm_cache)
         runtime_root = Path(tempfile.mkdtemp(prefix="execution-", dir=cache_root))
@@ -729,8 +921,11 @@ def main(argv: list[str] | None = None) -> int:
         forge = Forge(config, mode="development", record_store=local_store, runner=runner)
         lock_path = cache_root / "verification.lock"
         envelope = SystemdCgroupEnvelope(
-            RESOURCE_ENVELOPE, required=True, lock_path=lock_path,
-            environment_dir=cache_root, resource_semantics=forge._resource_semantics,
+            RESOURCE_ENVELOPE,
+            required=True,
+            lock_path=lock_path,
+            environment_dir=cache_root,
+            resource_semantics=forge._resource_semantics,
         )
         if not envelope.available:
             raise ProviderError(
@@ -751,7 +946,10 @@ def main(argv: list[str] | None = None) -> int:
         provider_aliases: set[str] = set()
         for provider in call.get("capability_providers", []):
             execution_arguments, alias, provider_path, output_binding = capability_provider_binding(
-                provider, build, invocation_root, execution_arguments,
+                provider,
+                build,
+                invocation_root,
+                execution_arguments,
             )
             if alias in provider_aliases:
                 raise ProviderError("two capability providers resolve to the same runtime alias")
@@ -764,13 +962,24 @@ def main(argv: list[str] | None = None) -> int:
         type_arguments_path.write_bytes(b"[]")
         callable_name = f"{entry['module']}::{entry['function']}"
         workflow = config.workflows["compiler-vm-work"]
-        child_environment = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ}
+        child_environment = {
+            key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ
+        }
         vm_task_command = [
-            sys.executable, str(ROOT / "scripts" / "native_application_vm_task.py"),
-            "--vm", os.environ["MNCS_VM_BIN"], "--artifact", str(artifact_path),
-            "--arguments", str(arguments_path), "--type-arguments", str(type_arguments_path),
-            "--callable", callable_name,
-            "--expected-artifact-identity", artifact["identity"],
+            sys.executable,
+            str(ROOT / "scripts" / "native_application_vm_task.py"),
+            "--vm",
+            os.environ["MNCS_VM_BIN"],
+            "--artifact",
+            str(artifact_path),
+            "--arguments",
+            str(arguments_path),
+            "--type-arguments",
+            str(type_arguments_path),
+            "--callable",
+            callable_name,
+            "--expected-artifact-identity",
+            artifact["identity"],
         ]
         for binding in provider_bindings:
             vm_task_command.extend(["--provider", binding])
@@ -781,9 +990,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         run_result = forge.development_checks_run(["compiler-vm-work"])
         results = run_result.get("results")
-        if (run_result.get("aggregate_status") != "PASS"
-                or not isinstance(results, list) or len(results) != 1
-                or not isinstance(results[0], dict)):
+        if (
+            run_result.get("aggregate_status") != "PASS"
+            or not isinstance(results, list)
+            or len(results) != 1
+            or not isinstance(results[0], dict)
+        ):
             summary = {
                 "schema_version": "mncs.forge.native-application-failure/1",
                 "capability": CAPABILITY,
@@ -797,15 +1009,20 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(summary, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
             return 1
         witnesses = results[0].get("witnesses_or_counterexamples")
-        if (not isinstance(witnesses, list) or len(witnesses) != 1
-                or not isinstance(witnesses[0], dict)):
+        if (
+            not isinstance(witnesses, list)
+            or len(witnesses) != 1
+            or not isinstance(witnesses[0], dict)
+        ):
             raise ProviderError("Forge did not retain one canonical VM result witness")
         witness = witnesses[0]
         execution = witness.get("execution")
-        if (witness.get("artifact_identity") != artifact["identity"]
-                or witness.get("callable") != callable_name
-                or not isinstance(execution, dict)
-                or execution.get("record", {}).get("artifact_id") != artifact["identity"]):
+        if (
+            witness.get("artifact_identity") != artifact["identity"]
+            or witness.get("callable") != callable_name
+            or not isinstance(execution, dict)
+            or execution.get("record", {}).get("artifact_id") != artifact["identity"]
+        ):
             raise ProviderError("Forge witness does not match the selected app, call, and artifact")
         if provider_effect_bindings:
             effect_rows = execution.get("record", {}).get("effects", [])
@@ -813,24 +1030,33 @@ def main(argv: list[str] | None = None) -> int:
             for binding in provider_effect_bindings:
                 alias = binding["runtime_dispatch_alias"]
                 expected_operations = set(binding["operations"])
-                rows = [row for row in effect_rows if isinstance(row, dict)
-                        and isinstance(row.get("request"), dict)
-                        and row["request"].get("capability") == alias]
+                rows = [
+                    row
+                    for row in effect_rows
+                    if isinstance(row, dict)
+                    and isinstance(row.get("request"), dict)
+                    and row["request"].get("capability") == alias
+                ]
                 observed_operations = {row["request"].get("operation") for row in rows}
-                if (not rows
-                        or not expected_operations.issubset(observed_operations)
-                        or any(operation not in expected_operations
-                               for operation in observed_operations)
-                        or any(row.get("outcome_tag") != "completed" for row in rows)):
+                if (
+                    not rows
+                    or not expected_operations.issubset(observed_operations)
+                    or any(
+                        operation not in expected_operations for operation in observed_operations
+                    )
+                    or any(row.get("outcome_tag") != "completed" for row in rows)
+                ):
                     raise ProviderError(
                         f"Forge witness does not prove completed admitted effects for alias {alias!r}"
                     )
-                observed_capability_effects.append({
-                    "capability_identity": binding["capability_identity"],
-                    "runtime_dispatch_alias": alias,
-                    "completed_effect_count": len(rows),
-                    "operations": sorted({row["request"]["operation"] for row in rows}),
-                })
+                observed_capability_effects.append(
+                    {
+                        "capability_identity": binding["capability_identity"],
+                        "runtime_dispatch_alias": alias,
+                        "completed_effect_count": len(rows),
+                        "operations": sorted({row["request"]["operation"] for row in rows}),
+                    }
+                )
         else:
             observed_capability_effects = []
         completed_provider_outputs: list[dict[str, Any]] = []
@@ -842,7 +1068,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             output_schemas = output_binding["output_schemas"]
             output_metadata = {
-                key: value for key, value in output_binding.items()
+                key: value
+                for key, value in output_binding.items()
                 if key not in {"output_schemas", "output_schema"}
             }
             for output_path, output_schema in zip(output_paths, output_schemas):
@@ -854,28 +1081,38 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     typed_value = json.loads(output_bytes)
                 except (UnicodeDecodeError, json.JSONDecodeError) as error:
-                    raise ProviderError("structured-write output is not typed ExecutionValue JSON") from error
+                    raise ProviderError(
+                        "structured-write output is not typed ExecutionValue JSON"
+                    ) from error
                 if not isinstance(typed_value, dict):
                     raise ProviderError("structured-write output is not a typed value")
-                completed_provider_outputs.append({
-                    **output_metadata,
-                    "output_schema": output_schema,
-                    "value": typed_value,
-                    "output_sha256": hashlib.sha256(output_bytes).hexdigest(),
-                })
+                completed_provider_outputs.append(
+                    {
+                        **output_metadata,
+                        "output_schema": output_schema,
+                        "value": typed_value,
+                        "output_sha256": hashlib.sha256(output_bytes).hexdigest(),
+                    }
+                )
         binding, receipt = receipt_from_forge(forge)
         receipt_subject = receipt.get("subject")
-        if (not isinstance(receipt_subject, dict)
-                or receipt_subject.get("canonical_sha256") != subject_identity.removeprefix("sha256:")):
-            raise ProviderError("Forge execution receipt subject differs from the selected app call")
+        if not isinstance(receipt_subject, dict) or receipt_subject.get(
+            "canonical_sha256"
+        ) != subject_identity.removeprefix("sha256:"):
+            raise ProviderError(
+                "Forge execution receipt subject differs from the selected app call"
+            )
         local = receipt["extensions"]["forge:local-process"]
         result_document = {
             "schema_version": (
                 EXECUTION_WITH_CAPABILITY_EFFECTS_SCHEMA
-                if any("structured_digest" in binding["operations"]
-                       for binding in provider_effect_bindings)
+                if any(
+                    "structured_digest" in binding["operations"]
+                    for binding in provider_effect_bindings
+                )
                 else EXECUTION_WITH_CAPABILITY_OUTPUTS_SCHEMA
-                if completed_provider_outputs else EXECUTION_SCHEMA
+                if completed_provider_outputs
+                else EXECUTION_SCHEMA
             ),
             "capability": CAPABILITY,
             "status": "completed",
@@ -896,20 +1133,29 @@ def main(argv: list[str] | None = None) -> int:
         if completed_provider_outputs:
             result_document["capability_outputs"] = completed_provider_outputs
         if observed_capability_effects and any(
-                "structured_digest" in binding["operations"]
-                for binding in provider_effect_bindings):
+            "structured_digest" in binding["operations"] for binding in provider_effect_bindings
+        ):
             result_document["capability_effects"] = observed_capability_effects
         write_output(output, SUCCESS_FILES[0], result_document)
         write_output(output, SUCCESS_FILES[1], receipt)
-        print(json.dumps({
-            "schema_version": result_document["schema_version"],
-            "status": "completed",
-            "call_identity": call_identity,
-            "application_artifact_identity": artifact["identity"],
-            "forge_execution_receipt_identity": receipt["receipt_identity"],
-            "resource_envelope": local["resource_envelope"],
-            "resource_observations": local["resource_observations"]["resource_observations"],
-        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+        print(
+            json.dumps(
+                {
+                    "schema_version": result_document["schema_version"],
+                    "status": "completed",
+                    "call_identity": call_identity,
+                    "application_artifact_identity": artifact["identity"],
+                    "forge_execution_receipt_identity": receipt["receipt_identity"],
+                    "resource_envelope": local["resource_envelope"],
+                    "resource_observations": local["resource_observations"][
+                        "resource_observations"
+                    ],
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        )
         return 0
     except (OSError, ValueError, KeyError, ProviderError, subprocess.SubprocessError) as error:
         failure = {

@@ -14,7 +14,10 @@ from typing import Any
 
 def canonical_identity(value: object) -> str:
     payload = json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
         allow_nan=False,
     ).encode("utf-8")
     return "sha256:" + hashlib.sha256(payload).hexdigest()
@@ -22,7 +25,11 @@ def canonical_identity(value: object) -> str:
 
 def run(argv: list[str], *, timeout: float) -> tuple[dict[str, Any], str]:
     completed = subprocess.run(
-        argv, capture_output=True, text=True, timeout=timeout, check=False,
+        argv,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
     if completed.returncode != 0:
         raise RuntimeError(
@@ -53,14 +60,18 @@ def main(argv: list[str] | None = None) -> int:
         artifact = Path(args.artifact).resolve(strict=True)
         arguments = Path(args.arguments).resolve(strict=True)
         type_arguments = Path(args.type_arguments).resolve(strict=True)
-        if (not vm.is_file() or not artifact.is_file() or not arguments.is_file()
-                or not type_arguments.is_file()):
+        if (
+            not vm.is_file()
+            or not artifact.is_file()
+            or not arguments.is_file()
+            or not type_arguments.is_file()
+        ):
             raise RuntimeError("selected VM, artifact, or typed arguments are unavailable")
         providers: list[tuple[str, Path]] = []
         seen: set[str] = set()
         for binding in args.provider:
             capability, separator, raw_path = binding.partition("=")
-            if (not separator or not capability or capability in seen or not raw_path):
+            if not separator or not capability or capability in seen or not raw_path:
                 raise RuntimeError("structured-file provider binding is malformed or duplicated")
             provider_path = Path(raw_path).resolve(strict=True)
             if not provider_path.is_file():
@@ -68,12 +79,22 @@ def main(argv: list[str] | None = None) -> int:
             seen.add(capability)
             providers.append((capability, provider_path))
         admitted, _ = run([str(vm), "admit", "--artifact", str(artifact)], timeout=10)
-        if (admitted.get("status") != "admitted"
-                or admitted.get("artifact_id") != args.expected_artifact_identity):
+        if (
+            admitted.get("status") != "admitted"
+            or admitted.get("artifact_id") != args.expected_artifact_identity
+        ):
             raise RuntimeError("canonical VM refused or changed the Compiler artifact identity")
         vm_argv = [
-            str(vm), "run", "--artifact", str(artifact), "--callable", args.callable,
-            "--args", str(arguments), "--type-args", str(type_arguments),
+            str(vm),
+            "run",
+            "--artifact",
+            str(artifact),
+            "--callable",
+            args.callable,
+            "--args",
+            str(arguments),
+            "--type-args",
+            str(type_arguments),
         ]
         for capability, provider_path in providers:
             vm_argv.extend(["--provider", f"{capability}={provider_path}"])
@@ -86,10 +107,13 @@ def main(argv: list[str] | None = None) -> int:
                 "native application did not complete: "
                 + json.dumps(outcome, ensure_ascii=False, sort_keys=True)[:1200]
             )
-        if (not isinstance(record, dict)
-                or record.get("artifact_id") != args.expected_artifact_identity
-                or not isinstance(returned, list) or len(returned) != 1
-                or type(record.get("usage", {}).get("steps")) is not int):
+        if (
+            not isinstance(record, dict)
+            or record.get("artifact_id") != args.expected_artifact_identity
+            or not isinstance(returned, list)
+            or len(returned) != 1
+            or type(record.get("usage", {}).get("steps")) is not int
+        ):
             raise RuntimeError(
                 "VM result did not preserve the selected artifact and one typed return"
             )
@@ -118,7 +142,10 @@ def main(argv: list[str] | None = None) -> int:
             "limitations": [str(error)[:1024]],
         }
         encoded = json.dumps(
-            report, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+            report,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
         )
         print(encoded)
         print(encoded, file=sys.stderr)

@@ -1,4 +1,5 @@
 """Local compiler scratch lifetime, including recovery after owner death."""
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -66,8 +67,14 @@ def _root_lock(root: Path):
 
 def _owner(directory: Path, parent) -> dict:
     metadata = directory.lstat()
-    return {"schema_version": SCHEMA, "device": metadata.st_dev, "inode": metadata.st_ino,
-            "parent_device": parent.st_dev, "parent_inode": parent.st_ino, "uid": os.getuid()}
+    return {
+        "schema_version": SCHEMA,
+        "device": metadata.st_dev,
+        "inode": metadata.st_ino,
+        "parent_device": parent.st_dev,
+        "parent_inode": parent.st_ino,
+        "uid": os.getuid(),
+    }
 
 
 def _in_use(name: str) -> bool:
@@ -109,23 +116,32 @@ def _prune(root: Path, parent) -> int:
         descriptor = None
         try:
             metadata = directory.lstat()
-            if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != os.getuid()
-                    or metadata.st_mode & 0o077):
+            if (
+                not stat.S_ISDIR(metadata.st_mode)
+                or metadata.st_uid != os.getuid()
+                or metadata.st_mode & 0o077
+            ):
                 continue
             marker_fd = os.open(directory / MARKER, os.O_RDONLY | os.O_NOFOLLOW)
             with os.fdopen(marker_fd) as stream:
-                if os.fstat(stream.fileno()).st_size > 4096 or json.load(stream) != _owner(directory, parent):
+                if os.fstat(stream.fileno()).st_size > 4096 or json.load(stream) != _owner(
+                    directory, parent
+                ):
                     continue
-            if any(child.name not in FILES or not stat.S_ISREG(child.lstat().st_mode)
-                   for child in directory.iterdir()):
+            if any(
+                child.name not in FILES or not stat.S_ISREG(child.lstat().st_mode)
+                for child in directory.iterdir()
+            ):
                 continue
             tracked = subprocess.run(
                 ["git", "-C", str(root), "ls-files", "-z", "--", str(directory)],
-                capture_output=True, timeout=3,
+                capture_output=True,
+                timeout=3,
             )
-            if tracked.stdout or (tracked.returncode and any(
-                (ancestor / ".git").exists() for ancestor in (root, *root.parents)
-            )):
+            if tracked.stdout or (
+                tracked.returncode
+                and any((ancestor / ".git").exists() for ancestor in (root, *root.parents))
+            ):
                 continue
             descriptor = os.open(directory / LEASE, os.O_RDWR | os.O_NOFOLLOW)
             try:
@@ -158,7 +174,9 @@ def workspace(root: Path) -> Iterator[Path]:
             _prune(root, parent)
             temporary = tempfile.TemporaryDirectory(prefix=PREFIX, dir=root)
             directory = Path(temporary.name)
-            descriptor = os.open(directory / LEASE, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            descriptor = os.open(
+                directory / LEASE, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600
+            )
             fcntl.flock(descriptor, fcntl.LOCK_EX)
             (directory / MARKER).write_text(json.dumps(_owner(directory, parent), sort_keys=True))
         yield directory

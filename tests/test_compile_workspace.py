@@ -1,4 +1,5 @@
 """Compiler scratch is disposable without taking over another live build."""
+
 import fcntl
 import json
 import os
@@ -38,7 +39,7 @@ def test_compiler_scratch_does_not_reacquire_the_environment_checkout_lock(tmp_p
 
 
 def test_killed_owner_leaves_a_recognized_orphan_that_the_next_build_reaps(tmp_path):
-    script = '''
+    script = """
 import os,sys,time
 from pathlib import Path
 from mncs_forge.compile_workspace import workspace
@@ -46,9 +47,10 @@ with workspace(Path(sys.argv[1])) as directory:
     (directory / 'backend.json').write_text('artifact')
     print(directory,flush=True)
     time.sleep(30)
-'''
-    process = subprocess.Popen([sys.executable, "-c", script, str(tmp_path)],
-                               stdout=subprocess.PIPE, text=True)
+"""
+    process = subprocess.Popen(
+        [sys.executable, "-c", script, str(tmp_path)], stdout=subprocess.PIPE, text=True
+    )
     try:
         directory = Path(process.stdout.readline().strip())
         assert directory.is_dir()

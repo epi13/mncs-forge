@@ -8,9 +8,7 @@ from mncs_forge.cli import _common_parser
 from mncs_forge.config import load_config
 
 
-def test_continuous_enter_composes_bounded_resident_capsule(
-    project: Path, monkeypatch
-) -> None:
+def test_continuous_enter_composes_bounded_resident_capsule(project: Path, monkeypatch) -> None:
     config = load_config(project / "mncs-forge.toml")
     config = replace(
         config,
@@ -86,9 +84,7 @@ def test_continuous_enter_composes_bounded_resident_capsule(
     assert calls == ["start", "status"]
     assert capsule["schema_version"] == "mncs.environment-entry/1"
     assert capsule["workspace_generation"] == 7
-    assert capsule["task_environment"]["continuous_status"]["resources"]["state"] == (
-        "protected"
-    )
+    assert capsule["task_environment"]["continuous_status"]["resources"]["state"] == ("protected")
     assert capsule["task_environment"]["continuous_status"]["active_job"]["generation"] == 7
     assert capsule["task_environment"]["continuous_status"]["queue"]["capacity"] == 1
     assert capsule["language_identity"] == "language-1"

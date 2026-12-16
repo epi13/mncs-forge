@@ -690,8 +690,12 @@ def _retained_size(value: object, *, remaining: int, seen: set[int] | None = Non
 class BoundedNativeCache:
     """Adapter-owned exact-key LRU with entry and approximate byte ceilings."""
 
-    def __init__(self, *, max_entries: int = _NATIVE_CACHE_MAX_ENTRIES,
-                 max_bytes: int = _NATIVE_CACHE_MAX_BYTES) -> None:
+    def __init__(
+        self,
+        *,
+        max_entries: int = _NATIVE_CACHE_MAX_ENTRIES,
+        max_bytes: int = _NATIVE_CACHE_MAX_BYTES,
+    ) -> None:
         self.max_entries = max_entries
         self.max_bytes = max_bytes
         self._items: OrderedDict[tuple[object, ...], tuple[object, int]] = OrderedDict()
@@ -735,16 +739,11 @@ class BoundedNativeCache:
         """Drop generations that cannot satisfy an exact current semantic key."""
 
         with self._lock:
-            stale = [
-                key for key in self._items
-                if len(key) < 2 or key[1] != semantic_identity
-            ]
+            stale = [key for key in self._items if len(key) < 2 or key[1] != semantic_identity]
             for key in stale:
                 _value, item_bytes = self._items.pop(key)
                 self._retained_bytes -= item_bytes
-                self._identity_invalidations = min(
-                    _COUNTER_MAX, self._identity_invalidations + 1
-                )
+                self._identity_invalidations = min(_COUNTER_MAX, self._identity_invalidations + 1)
 
     def clear(self) -> None:
         with self._lock:
@@ -803,17 +802,17 @@ def canonical_candidate_digest(
 
 def selected_library_root(language: Path | None) -> Path | None:
     """Provider-owned effective stdlib selection; no Language ownership guess."""
-    explicit = os.environ.get('MNCS_LIBRARY_ROOT')
+    explicit = os.environ.get("MNCS_LIBRARY_ROOT")
     if explicit:
         return Path(explicit).expanduser().resolve()
-    provider = os.environ.get('MNCS_STDLIB_ROOT')
+    provider = os.environ.get("MNCS_STDLIB_ROOT")
     if provider:
-        return (Path(provider).expanduser().resolve() / 'library')
+        return Path(provider).expanduser().resolve() / "library"
     if language is not None:
-        dedicated = language.parent / 'mncs-stdlib/library'
+        dedicated = language.parent / "mncs-stdlib/library"
         if dedicated.is_dir():
             return dedicated.resolve()
-        legacy = language / 'library'
+        legacy = language / "library"
         if legacy.is_dir():
             return legacy.resolve()
     return None
@@ -854,9 +853,7 @@ class NativeForgeAdapter:
         self._native_caches = {
             name: BoundedNativeCache(
                 max_bytes=(
-                    _NATIVE_ABI_CACHE_MAX_BYTES
-                    if name == "abi"
-                    else _NATIVE_CACHE_MAX_BYTES
+                    _NATIVE_ABI_CACHE_MAX_BYTES if name == "abi" else _NATIVE_CACHE_MAX_BYTES
                 )
             )
             for name in (
@@ -930,7 +927,11 @@ class NativeForgeAdapter:
 
     @property
     def available(self) -> bool:
-        return self.language_root is not None and self.library_root is not None and self.library_root.is_dir()
+        return (
+            self.language_root is not None
+            and self.library_root is not None
+            and self.library_root.is_dir()
+        )
 
     @property
     def source_available(self) -> bool:
@@ -940,22 +941,25 @@ class NativeForgeAdapter:
 
     @property
     def forge_modules_available(self) -> bool:
-        return all(
-            (self.native_root / name).is_file()
-            for name in (
-                "assurance.mncs",
-                "assurance_application.mncs",
-                "core.mncs",
-                "bundle.mncs",
-                "identity.mncs",
-                "lifecycle.mncs",
-                "reconciliation.mncs",
-                "readiness.mncs",
-                "provider_policy.mncs",
-                "records.mncs",
-                "serialization.mncs",
+        return (
+            all(
+                (self.native_root / name).is_file()
+                for name in (
+                    "assurance.mncs",
+                    "assurance_application.mncs",
+                    "core.mncs",
+                    "bundle.mncs",
+                    "identity.mncs",
+                    "lifecycle.mncs",
+                    "reconciliation.mncs",
+                    "readiness.mncs",
+                    "provider_policy.mncs",
+                    "records.mncs",
+                    "serialization.mncs",
+                )
             )
-        ) and self.assurance_descriptor.is_file()
+            and self.assurance_descriptor.is_file()
+        )
 
     def ensure_available(self) -> None:
         """Fail closed when required native execution cannot be selected."""
@@ -1133,8 +1137,15 @@ class NativeForgeAdapter:
         return max(existing, key=lambda path: path.stat().st_mtime_ns) if existing else None
 
     def _environment(self) -> dict[str, str]:
-        if self.language_root is None or self.library_root is None or not self.library_root.is_dir():
-            raise ForgeError("NATIVE_UNAVAILABLE", "selected compiler/stdlib is unavailable; native Forge is UNKNOWN")
+        if (
+            self.language_root is None
+            or self.library_root is None
+            or not self.library_root.is_dir()
+        ):
+            raise ForgeError(
+                "NATIVE_UNAVAILABLE",
+                "selected compiler/stdlib is unavailable; native Forge is UNKNOWN",
+            )
         environment = dict(os.environ)
         environment["MNCS_LIBRARY_PATH"] = os.pathsep.join(
             (str(self.library_root), str(self.native_root))
@@ -1231,7 +1242,9 @@ class NativeForgeAdapter:
             )
         return tuple(result)
 
-    def _identity_material(self, command: Sequence[str]) -> tuple[list[Path], list[Path], list[Path]]:
+    def _identity_material(
+        self, command: Sequence[str]
+    ) -> tuple[list[Path], list[Path], list[Path]]:
         self.ensure_available()
         assert self.language_root is not None
         forge_sources = sorted(
@@ -1263,13 +1276,35 @@ class NativeForgeAdapter:
         canonical = self._canonical_selection()
         if canonical is not None:
             compiler_root = Path(canonical["MNCS_COMPILER_CHECKOUT"]).resolve()
-            probe = Path(os.environ.get("MNCS_COMPILER_PROBE", str(compiler_root / ".bootstrap/target/release/mncs-compiler-stage0-probe"))).resolve()
+            probe = Path(
+                os.environ.get(
+                    "MNCS_COMPILER_PROBE",
+                    str(compiler_root / ".bootstrap/target/release/mncs-compiler-stage0-probe"),
+                )
+            ).resolve()
             try:
-                info = json.loads(__import__("subprocess").run([str(probe), "--producer-info"], capture_output=True, text=True, timeout=10, check=True).stdout)
+                info = json.loads(
+                    __import__("subprocess")
+                    .run(
+                        [str(probe), "--producer-info"],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        check=True,
+                    )
+                    .stdout
+                )
             except (OSError, ValueError, __import__("subprocess").SubprocessError) as error:
                 raise ForgeError("NATIVE_COMPOSITION_INVALID", str(error)) from error
-            runtime_inputs.extend([probe, Path(canonical["MNCS_VM_BIN"]), compiler_root / "tools/vm_provider.py",
-                                   compiler_root / ".mncs/project.json", Path(canonical["MNCS_VM_CHECKOUT"]) / "python/mncs_vm_client/__init__.py"])
+            runtime_inputs.extend(
+                [
+                    probe,
+                    Path(canonical["MNCS_VM_BIN"]),
+                    compiler_root / "tools/vm_provider.py",
+                    compiler_root / ".mncs/project.json",
+                    Path(canonical["MNCS_VM_CHECKOUT"]) / "python/mncs_vm_client/__init__.py",
+                ]
+            )
             runtime_inputs.extend(compiler_root / name for name in info["receipt"]["source_inputs"])
         stdlib_bundle = os.environ.get("MNCS_STDLIB_BUNDLE")
         if stdlib_bundle:
@@ -1298,7 +1333,10 @@ class NativeForgeAdapter:
                 "MNCS_STDLIB_BUNDLE",
                 "MNCS_BACKEND_CONFIG",
                 "MNCS_TARGET_PROFILE",
-                "MNCS_COMPILER_CHECKOUT", "MNCS_COMPILER_PROBE", "MNCS_VM_CHECKOUT", "MNCS_VM_BIN",
+                "MNCS_COMPILER_CHECKOUT",
+                "MNCS_COMPILER_PROBE",
+                "MNCS_VM_CHECKOUT",
+                "MNCS_VM_BIN",
             )
         }
         environment_signature = tuple(sorted(runtime_configuration.items()))
@@ -1392,9 +1430,7 @@ class NativeForgeAdapter:
                 )
             artifact_path = output_dir / "backend.json"
             if result.returncode != 0 or not artifact_path.is_file():
-                detail = (result.stderr or result.stdout)[-4000:].decode(
-                    "utf-8", errors="replace"
-                )
+                detail = (result.stderr or result.stdout)[-4000:].decode("utf-8", errors="replace")
                 raise ForgeError(
                     "NATIVE_ADMISSION_FAILED",
                     "Forge MNCS application compilation/admission failed: " + detail,
@@ -1482,9 +1518,7 @@ class NativeForgeAdapter:
             cached = self._read_cached_artifact(identity)
             if cached is not None:
                 try:
-                    session, artifact_identity = self._open_retained_session(
-                        embed_library, cached
-                    )
+                    session, artifact_identity = self._open_retained_session(embed_library, cached)
                 except ForgeError:
                     # A present-but-invalid cache entry is not an authority.
                     # The exact source/runtime identity below produces a
@@ -1511,9 +1545,15 @@ class NativeForgeAdapter:
     def retained_status(self) -> dict[str, object]:
         session = self._retained_session
         return {
-            "active": (session is not None and not session.closed) or (self._canonical_application is not None and self._canonical_application.session is not None),
+            "active": (session is not None and not session.closed)
+            or (
+                self._canonical_application is not None
+                and self._canonical_application.session is not None
+            ),
             "stage0_effect_runtime": "explicit Language embed",
-            "canonical_vm": self._canonical_application.status() if self._canonical_application else None,
+            "canonical_vm": self._canonical_application.status()
+            if self._canonical_application
+            else None,
             "semantic_input_identity": self._retained_identity,
             "artifact_identity": self._retained_artifact_identity,
             "call_count": self._retained_invocations,
@@ -1532,41 +1572,72 @@ class NativeForgeAdapter:
         return bound is not NativeForgeAdapter.execute
 
     def _canonical_selection(self) -> dict[str, str] | None:
-        selected = {key: os.environ.get(key, "") for key in
-                    ("MNCS_COMPILER_CHECKOUT", "MNCS_VM_CHECKOUT", "MNCS_VM_BIN", "MNCS_VM_ARTIFACT_CACHE")}
+        selected = {
+            key: os.environ.get(key, "")
+            for key in (
+                "MNCS_COMPILER_CHECKOUT",
+                "MNCS_VM_CHECKOUT",
+                "MNCS_VM_BIN",
+                "MNCS_VM_ARTIFACT_CACHE",
+            )
+        }
         if not any(selected.values()):
             return None
         if not all(selected.values()):
-            raise ForgeError("NATIVE_COMPOSITION_INVALID", "canonical compiler/runtime selection is incomplete")
+            raise ForgeError(
+                "NATIVE_COMPOSITION_INVALID", "canonical compiler/runtime selection is incomplete"
+            )
         return selected
 
-    def execute_canonical(self, source: Path, request: Mapping[str, object], *, libraries: Sequence[Path] = ()) -> NativeInvocation:
+    def execute_canonical(
+        self, source: Path, request: Mapping[str, object], *, libraries: Sequence[Path] = ()
+    ) -> NativeInvocation:
         """Retain admission/indexes for explicit canonical source/request work."""
         selected = self._canonical_selection()
         if selected is None:
-            raise ForgeError("NATIVE_COMPOSITION_UNAVAILABLE", "no canonical compiler/runtime providers selected")
+            raise ForgeError(
+                "NATIVE_COMPOSITION_UNAVAILABLE", "no canonical compiler/runtime providers selected"
+            )
         from .compiler_vm import CanonicalVmApplication
+
         started = __import__("time").perf_counter()
         try:
             selection_key = (tuple(sorted(selected.items())), os.environ.get("MNCS_COMPILER_PROBE"))
-            if self._canonical_application is not None and getattr(self, "_canonical_selection_key", None) != selection_key:
+            if (
+                self._canonical_application is not None
+                and getattr(self, "_canonical_selection_key", None) != selection_key
+            ):
                 self._canonical_application.close()
                 self._canonical_application = None
             if self._canonical_application is None:
                 self._canonical_selection_key = selection_key
                 self._canonical_application = CanonicalVmApplication(
-                    compiler_checkout=Path(selected["MNCS_COMPILER_CHECKOUT"]), vm_checkout=Path(selected["MNCS_VM_CHECKOUT"]),
-                    executable=Path(selected["MNCS_VM_BIN"]), cache=Path(selected["MNCS_VM_ARTIFACT_CACHE"]),
-                    compiler_executable=Path(os.environ["MNCS_COMPILER_PROBE"]) if os.environ.get("MNCS_COMPILER_PROBE") else None,
-                    timeout=self.timeout_seconds)
+                    compiler_checkout=Path(selected["MNCS_COMPILER_CHECKOUT"]),
+                    vm_checkout=Path(selected["MNCS_VM_CHECKOUT"]),
+                    executable=Path(selected["MNCS_VM_BIN"]),
+                    cache=Path(selected["MNCS_VM_ARTIFACT_CACHE"]),
+                    compiler_executable=Path(os.environ["MNCS_COMPILER_PROBE"])
+                    if os.environ.get("MNCS_COMPILER_PROBE")
+                    else None,
+                    timeout=self.timeout_seconds,
+                )
             result = self._canonical_application.call(source, dict(request), libraries=libraries)
         except (OSError, ValueError, RuntimeError) as error:
             raise ForgeError("NATIVE_CANONICAL_REFUSED", str(error)) from error
-        payload = {**result["execution"], "vm_record":result["record"],
-                   "execution_provenance":result["execution_provenance"]}
-        return NativeInvocation(command=(selected["MNCS_VM_BIN"], "serve"), returncode=0,
-            stdout=json.dumps(payload).encode(), stderr=b"", payload=payload,
-            duration_seconds=__import__("time").perf_counter()-started, transport="canonical-vm-retained")
+        payload = {
+            **result["execution"],
+            "vm_record": result["record"],
+            "execution_provenance": result["execution_provenance"],
+        }
+        return NativeInvocation(
+            command=(selected["MNCS_VM_BIN"], "serve"),
+            returncode=0,
+            stdout=json.dumps(payload).encode(),
+            stderr=b"",
+            payload=payload,
+            duration_seconds=__import__("time").perf_counter() - started,
+            transport="canonical-vm-retained",
+        )
 
     def _execute_stage0_reference_cli(
         self,
@@ -1700,11 +1771,12 @@ class NativeForgeAdapter:
             and self._canonical_selection() is not None
         ):
             assert self.library_root is not None
-            return self.execute_canonical(self.native_source, request, libraries=(self.native_root, self.library_root))
+            return self.execute_canonical(
+                self.native_source, request, libraries=(self.native_root, self.library_root)
+            )
         if (
-            (self._execute_is_overridden() or self._embed_library() is None)
-            and not use_retained_session
-        ):
+            self._execute_is_overridden() or self._embed_library() is None
+        ) and not use_retained_session:
             if grants:
                 if (
                     function == "resource_budget_identity"
@@ -1719,8 +1791,13 @@ class NativeForgeAdapter:
                         source=self.native_root / "resource_policy.mncs",
                         target_module="mncs.forge.resource_policy.v1",
                     )
-                raise ForgeError("NATIVE_EMBED_UNAVAILABLE", "native host-granted calls require the retained language embedding")
-            with tempfile.TemporaryDirectory(prefix=".mncs-native-", dir=self.forge_root) as directory:
+                raise ForgeError(
+                    "NATIVE_EMBED_UNAVAILABLE",
+                    "native host-granted calls require the retained language embedding",
+                )
+            with tempfile.TemporaryDirectory(
+                prefix=".mncs-native-", dir=self.forge_root
+            ) as directory:
                 request_path = Path(directory) / request_name
                 request_path.write_text(json.dumps(request), encoding="utf-8")
                 return self.execute(self.native_source, request_path)
@@ -1832,7 +1909,12 @@ class NativeForgeAdapter:
             raise ForgeError("NATIVE_ABI_UNKNOWN", "assurance loop function is absent")
         inputs = function_contract.get("inputs")
         outputs = function_contract.get("outputs")
-        if not isinstance(inputs, list) or len(inputs) != 1 or not isinstance(outputs, list) or len(outputs) != 1:
+        if (
+            not isinstance(inputs, list)
+            or len(inputs) != 1
+            or not isinstance(outputs, list)
+            or len(outputs) != 1
+        ):
             raise ForgeError("NATIVE_ABI_UNKNOWN", "assurance loop ABI has invalid arity")
         input_contract = inputs[0].get("record") if isinstance(inputs[0], Mapping) else None
         output_contract = outputs[0].get("record") if isinstance(outputs[0], Mapping) else None
@@ -2350,9 +2432,13 @@ class NativeForgeAdapter:
             "ResourceObservation",
             {
                 "has_host_memory_total": self._mncs_boolean(has_host_total),
-                "host_memory_total_bytes": self._mncs_integer(int(host_total) if has_host_total else 0),
+                "host_memory_total_bytes": self._mncs_integer(
+                    int(host_total) if has_host_total else 0
+                ),
                 "has_cgroup_memory_max": self._mncs_boolean(has_cgroup_max),
-                "cgroup_memory_max_bytes": self._mncs_integer(int(cgroup_max) if has_cgroup_max else 0),
+                "cgroup_memory_max_bytes": self._mncs_integer(
+                    int(cgroup_max) if has_cgroup_max else 0
+                ),
             },
         )
         policy_value = self._record_value(
@@ -2382,9 +2468,11 @@ class NativeForgeAdapter:
         }
         invocation = self._semantic_invocation(request, request_name="resource-budget-request.json")
         if not invocation.ok or invocation.payload is None:
-            diagnostic = (invocation.stderr or invocation.stdout).decode(
-                "utf-8", errors="replace"
-            ).strip()[:512]
+            diagnostic = (
+                (invocation.stderr or invocation.stdout)
+                .decode("utf-8", errors="replace")
+                .strip()[:512]
+            )
             detail = (
                 f" (transport={invocation.transport}, returncode={invocation.returncode}"
                 + (f", diagnostic={diagnostic}" if diagnostic else ", no structured response")
@@ -2426,7 +2514,9 @@ class NativeForgeAdapter:
             memory_swap_max_bytes=self._integer(
                 result_fields.get("memory_swap_max_bytes"), context="resource budget swap maximum"
             ),
-            tasks_max=self._integer(result_fields.get("tasks_max"), context="resource budget TasksMax"),
+            tasks_max=self._integer(
+                result_fields.get("tasks_max"), context="resource budget TasksMax"
+            ),
             concurrency_max=self._integer(
                 result_fields.get("concurrency_max"), context="resource budget concurrency"
             ),
@@ -2488,7 +2578,9 @@ class NativeForgeAdapter:
             ],
             "step_budget": 20_000,
         }
-        invocation = self._semantic_invocation(request, request_name="resource-budget-identity.json")
+        invocation = self._semantic_invocation(
+            request, request_name="resource-budget-identity.json"
+        )
         if not invocation.ok or invocation.payload is None:
             raise ForgeError("NATIVE_RESOURCE_UNKNOWN", "native resource identity call failed")
         if invocation.payload.get("status") != "returned":
@@ -2502,9 +2594,7 @@ class NativeForgeAdapter:
         raw_values = value["sequence"].get("values")
         if not isinstance(raw_values, list) or len(raw_values) != 32:
             raise ForgeError("NATIVE_ABI_MISMATCH", "resource identity is not a SHA-256 digest")
-        digest = bytes(
-            self._byte(item, context="resource identity byte") for item in raw_values
-        )
+        digest = bytes(self._byte(item, context="resource identity byte") for item in raw_values)
         return digest.hex()
 
     def resource_admission(
@@ -2535,7 +2625,9 @@ class NativeForgeAdapter:
                 raise ForgeError("NATIVE_RESOURCE_INPUT", f"{key} must be a boolean")
             return value
 
-        def integer_value(source: Mapping[str, object], key: str, *, optional: bool = False) -> tuple[bool, int]:
+        def integer_value(
+            source: Mapping[str, object], key: str, *, optional: bool = False
+        ) -> tuple[bool, int]:
             value = source.get(key)
             if optional and value is None:
                 return False, 0
@@ -2563,9 +2655,7 @@ class NativeForgeAdapter:
         has_cgroup_available, cgroup_available = integer_value(
             observation, "cgroup_available_memory_bytes", optional=True
         )
-        active_tasks_known, active_tasks = integer_value(
-            observation, "active_tasks", optional=True
-        )
+        active_tasks_known, active_tasks = integer_value(observation, "active_tasks", optional=True)
         observation_type = self._abi_record_type(
             abi, "ResourceAdmissionObservation", context="ResourceAdmissionObservation"
         )
@@ -2606,12 +2696,8 @@ class NativeForgeAdapter:
                 "memory_max_bytes": self._mncs_integer(
                     integer_value(policy, "memory_max_bytes")[1]
                 ),
-                "concurrency_max": self._mncs_integer(
-                    integer_value(policy, "concurrency_max")[1]
-                ),
-                "runtime_max_seconds": self._mncs_float(
-                    float_value(policy, "runtime_max_seconds")
-                ),
+                "concurrency_max": self._mncs_integer(integer_value(policy, "concurrency_max")[1]),
+                "runtime_max_seconds": self._mncs_float(float_value(policy, "runtime_max_seconds")),
             },
         )
         request = {
@@ -2622,9 +2708,11 @@ class NativeForgeAdapter:
         }
         invocation = self._semantic_invocation(request, request_name="resource-admission.json")
         if not invocation.ok or invocation.payload is None:
-            diagnostic = (invocation.stderr or invocation.stdout).decode(
-                "utf-8", errors="replace"
-            ).strip()[:512]
+            diagnostic = (
+                (invocation.stderr or invocation.stdout)
+                .decode("utf-8", errors="replace")
+                .strip()[:512]
+            )
             detail = (
                 f" (transport={invocation.transport}, returncode={invocation.returncode}"
                 + (f", diagnostic={diagnostic}" if diagnostic else ", no structured response")
@@ -2644,10 +2732,16 @@ class NativeForgeAdapter:
         )
         fields = self._record_value_fields(returned[0], output_type, context="resource admission")
         status = self._abi_finite_variant(
-            fields.get("status"), abi, "ResourceAdmissionStatus", context="resource admission status"
+            fields.get("status"),
+            abi,
+            "ResourceAdmissionStatus",
+            context="resource admission status",
         )
         reason = self._abi_finite_variant(
-            fields.get("reason"), abi, "ResourceAdmissionReason", context="resource admission reason"
+            fields.get("reason"),
+            abi,
+            "ResourceAdmissionReason",
+            context="resource admission reason",
         )
         if status not in {"Admit", "Uncontained", "Defer", "Unavailable", "InvalidInput"}:
             raise ForgeError("NATIVE_ABI_MISMATCH", "resource admission status is unknown")
@@ -2664,9 +2758,7 @@ class NativeForgeAdapter:
             duration_seconds=invocation.duration_seconds,
         )
 
-    def resource_outcome(
-        self, observation: Mapping[str, object]
-    ) -> NativeResourceOutcomeDecision:
+    def resource_outcome(self, observation: Mapping[str, object]) -> NativeResourceOutcomeDecision:
         """Classify an execution from bounded raw facts using Forge MNCS semantics."""
 
         self.ensure_available()
@@ -2680,9 +2772,7 @@ class NativeForgeAdapter:
         if has_exit_status and not -(1 << 63) <= int(exit_status) < (1 << 63):
             raise ForgeError("NATIVE_RESOURCE_INPUT", "process exit status is outside the i64 ABI")
         if has_wrapper_exit_status and not -(1 << 63) <= int(wrapper_exit_status) < (1 << 63):
-            raise ForgeError(
-                "NATIVE_RESOURCE_INPUT", "wrapper exit status is outside the i64 ABI"
-            )
+            raise ForgeError("NATIVE_RESOURCE_INPUT", "wrapper exit status is outside the i64 ABI")
         systemd_result_names = {
             "success": "Success",
             "exit-code": "ExitCode",
@@ -2710,7 +2800,12 @@ class NativeForgeAdapter:
 
         def counter_value(key: str) -> int:
             value = observation.get(key, 0)
-            if not isinstance(value, int) or isinstance(value, bool) or value < 0 or value >= (1 << 63):
+            if (
+                not isinstance(value, int)
+                or isinstance(value, bool)
+                or value < 0
+                or value >= (1 << 63)
+            ):
                 raise ForgeError("NATIVE_RESOURCE_INPUT", f"{key} must be a nonnegative i64")
             return value
 
@@ -2739,9 +2834,7 @@ class NativeForgeAdapter:
                 "memory_oom_group_kill_events": self._mncs_integer(
                     counter_value("memory_oom_group_kill_events")
                 ),
-                "process_limit_events": self._mncs_integer(
-                    counter_value("process_limit_events")
-                ),
+                "process_limit_events": self._mncs_integer(counter_value("process_limit_events")),
                 "cleanup_known": self._mncs_boolean(boolean_value("cleanup_known", default=True)),
                 "cleanup_succeeded": self._mncs_boolean(
                     boolean_value("cleanup_succeeded", default=True)
@@ -2762,7 +2855,9 @@ class NativeForgeAdapter:
         if not invocation.ok or invocation.payload is None:
             raise ForgeError("NATIVE_RESOURCE_UNKNOWN", "native resource classification failed")
         if invocation.payload.get("status") != "returned":
-            raise ForgeError("NATIVE_RESOURCE_UNKNOWN", "native resource classification did not return")
+            raise ForgeError(
+                "NATIVE_RESOURCE_UNKNOWN", "native resource classification did not return"
+            )
         returned = invocation.payload.get("returned")
         if not isinstance(returned, list) or len(returned) != 1:
             raise ForgeError("NATIVE_ABI_MISMATCH", "resource outcome result arity is invalid")
@@ -2772,12 +2867,18 @@ class NativeForgeAdapter:
         fields = self._record_value_fields(returned[0], result_type, context="resource outcome")
         status = str(
             self._abi_finite_variant(
-                fields.get("status"), abi, "ResourceOutcomeStatus", context="resource outcome status"
+                fields.get("status"),
+                abi,
+                "ResourceOutcomeStatus",
+                context="resource outcome status",
             )
         )
         metric = str(
             self._abi_finite_variant(
-                fields.get("metric"), abi, "ResourceOutcomeMetric", context="resource outcome metric"
+                fields.get("metric"),
+                abi,
+                "ResourceOutcomeMetric",
+                context="resource outcome metric",
             )
         )
         return NativeResourceOutcomeDecision(
@@ -2786,13 +2887,18 @@ class NativeForgeAdapter:
             resource_exhausted=self._boolean(
                 fields.get("resource_exhausted"), context="resource outcome exhausted flag"
             ),
-            deferred=self._boolean(fields.get("deferred"), context="resource outcome deferred flag"),
+            deferred=self._boolean(
+                fields.get("deferred"), context="resource outcome deferred flag"
+            ),
             cancellation_requested=self._boolean(
                 fields.get("cancellation_requested"), context="resource outcome cancellation flag"
             ),
-            superseded=self._boolean(fields.get("superseded"), context="resource outcome stale flag"),
+            superseded=self._boolean(
+                fields.get("superseded"), context="resource outcome stale flag"
+            ),
             has_execution_exit_status=self._boolean(
-                fields.get("has_execution_exit_status"), context="native execution status availability"
+                fields.get("has_execution_exit_status"),
+                context="native execution status availability",
             ),
             execution_exit_status=self._integer(
                 fields.get("execution_exit_status"), context="native execution exit status"
@@ -2818,7 +2924,11 @@ class NativeForgeAdapter:
 
         def integer_value(key: str) -> int:
             value = state.get(key)
-            if not isinstance(value, int) or isinstance(value, bool) or not -(1 << 63) <= value < (1 << 63):
+            if (
+                not isinstance(value, int)
+                or isinstance(value, bool)
+                or not -(1 << 63) <= value < (1 << 63)
+            ):
                 raise ForgeError("NATIVE_CONTINUOUS_INPUT", f"{key} must be an i64")
             return value
 
@@ -2843,25 +2953,19 @@ class NativeForgeAdapter:
                 "source_identity_matches": self._mncs_boolean(
                     boolean_value("source_identity_matches")
                 ),
-                "verification_required": self._mncs_boolean(
-                    boolean_value("verification_required")
-                ),
+                "verification_required": self._mncs_boolean(boolean_value("verification_required")),
                 "in_flight": self._mncs_boolean(boolean_value("in_flight")),
                 "has_outcome": self._mncs_boolean(boolean_value("has_outcome")),
                 "resource_outcome_observed": self._mncs_boolean(
                     boolean_value("resource_outcome_observed")
                 ),
                 "outcome": finite_value("ResourceOutcomeStatus", "outcome"),
-                "evidence_status": finite_value(
-                    "VerificationEvidenceStatus", "evidence_status"
-                ),
+                "evidence_status": finite_value("VerificationEvidenceStatus", "evidence_status"),
                 "pending_exists": self._mncs_boolean(boolean_value("pending_exists")),
                 "pending_count": self._mncs_integer(integer_value("pending_count")),
                 "pending_capacity": self._mncs_integer(integer_value("pending_capacity")),
                 "queue_remaining": self._mncs_integer(integer_value("queue_remaining")),
-                "resource_gate_closed": self._mncs_boolean(
-                    boolean_value("resource_gate_closed")
-                ),
+                "resource_gate_closed": self._mncs_boolean(boolean_value("resource_gate_closed")),
             },
         )
         request = {
@@ -2873,18 +2977,24 @@ class NativeForgeAdapter:
             "arguments": [record],
             "step_budget": 20_000,
         }
-        invocation = self._semantic_invocation(request, request_name="continuous-resource-state.json")
+        invocation = self._semantic_invocation(
+            request, request_name="continuous-resource-state.json"
+        )
         if not invocation.ok or invocation.payload is None:
             raise ForgeError("NATIVE_CONTINUOUS_UNKNOWN", "native continuous transition failed")
         if invocation.payload.get("status") != "returned":
-            raise ForgeError("NATIVE_CONTINUOUS_UNKNOWN", "native continuous transition did not return")
+            raise ForgeError(
+                "NATIVE_CONTINUOUS_UNKNOWN", "native continuous transition did not return"
+            )
         returned = invocation.payload.get("returned")
         if not isinstance(returned, list) or len(returned) != 1:
             raise ForgeError("NATIVE_ABI_MISMATCH", "continuous transition result arity is invalid")
         result_type = self._abi_record_type(
             abi, "VerificationResourceTransition", context="VerificationResourceTransition"
         )
-        fields = self._record_value_fields(returned[0], result_type, context="continuous transition")
+        fields = self._record_value_fields(
+            returned[0], result_type, context="continuous transition"
+        )
         return NativeVerificationTransition(
             disposition=str(
                 self._abi_finite_variant(
@@ -2905,7 +3015,9 @@ class NativeForgeAdapter:
             retain_current_pending=self._boolean(
                 fields.get("retain_current_pending"), context="retain pending flag"
             ),
-            defer_remaining=self._boolean(fields.get("defer_remaining"), context="defer remaining flag"),
+            defer_remaining=self._boolean(
+                fields.get("defer_remaining"), context="defer remaining flag"
+            ),
             cancel_owned_work=self._boolean(
                 fields.get("cancel_owned_work"), context="cancel owned work flag"
             ),
@@ -2951,9 +3063,7 @@ class NativeForgeAdapter:
 
         def text_sequence(items: list[str]) -> dict[str, object]:
             encoded = [
-                self._sequence_value(
-                    [{"byte": {"value": byte}} for byte in item.encode("utf-8")]
-                )
+                self._sequence_value([{"byte": {"value": byte}} for byte in item.encode("utf-8")])
                 for item in items
             ]
             return self._sequence_value(encoded)
@@ -2980,16 +3090,21 @@ class NativeForgeAdapter:
             "impact_node_kinds",
             "impact_node_identities",
         ):
-            capacity = 64 if key in {
-                "event_kinds",
-                "change_kinds",
-                "guarantee_domains",
-                "risk_flags",
-                "subject_kinds",
-                "contract_patterns",
-                "obligation_patterns",
-                "diagnostic_patterns",
-            } else 256
+            capacity = (
+                64
+                if key
+                in {
+                    "event_kinds",
+                    "change_kinds",
+                    "guarantee_domains",
+                    "risk_flags",
+                    "subject_kinds",
+                    "contract_patterns",
+                    "obligation_patterns",
+                    "diagnostic_patterns",
+                }
+                else 256
+            )
             fields[key] = text_sequence(values(key, capacity))
         for key in ("security", "reconciled"):
             value = state.get(key)
@@ -3008,11 +3123,17 @@ class NativeForgeAdapter:
             "arguments": [record],
             "step_budget": 40_000,
         }
-        invocation = self._semantic_invocation(request, request_name="continuous-trigger-match.json")
+        invocation = self._semantic_invocation(
+            request, request_name="continuous-trigger-match.json"
+        )
         if not invocation.ok or invocation.payload is None:
-            raise ForgeError("NATIVE_CONTINUOUS_UNKNOWN", "native continuous trigger decision failed")
+            raise ForgeError(
+                "NATIVE_CONTINUOUS_UNKNOWN", "native continuous trigger decision failed"
+            )
         if invocation.payload.get("status") != "returned":
-            raise ForgeError("NATIVE_CONTINUOUS_UNKNOWN", "native continuous trigger decision did not return")
+            raise ForgeError(
+                "NATIVE_CONTINUOUS_UNKNOWN", "native continuous trigger decision did not return"
+            )
         returned = invocation.payload.get("returned")
         if not isinstance(returned, list) or len(returned) != 1:
             raise ForgeError("NATIVE_ABI_MISMATCH", "continuous trigger result arity is invalid")
@@ -3048,8 +3169,14 @@ class NativeForgeAdapter:
             "step_budget": 10_000,
         }
         invocation = self._semantic_invocation(request, request_name="continuous-debounce.json")
-        if not invocation.ok or invocation.payload is None or invocation.payload.get("status") != "returned":
-            raise ForgeError("NATIVE_CONTINUOUS_UNKNOWN", "native debounce selection did not return")
+        if (
+            not invocation.ok
+            or invocation.payload is None
+            or invocation.payload.get("status") != "returned"
+        ):
+            raise ForgeError(
+                "NATIVE_CONTINUOUS_UNKNOWN", "native debounce selection did not return"
+            )
         returned = invocation.payload.get("returned")
         if not isinstance(returned, list) or len(returned) != 1:
             raise ForgeError("NATIVE_ABI_MISMATCH", "continuous debounce result arity is invalid")
@@ -3112,11 +3239,11 @@ class NativeForgeAdapter:
     ) -> NativeVerifierMatchDecision:
         """Decide one micro-verifier match in the Forge MNCS core."""
 
-        def byte_view(value: object, *, context: str, allow_empty: bool = False) -> dict[str, object]:
+        def byte_view(
+            value: object, *, context: str, allow_empty: bool = False
+        ) -> dict[str, object]:
             if not isinstance(value, str) or (not allow_empty and not value):
-                raise ForgeError(
-                    "NATIVE_VERIFIER_MATCH_INPUT", f"{context} must be non-empty text"
-                )
+                raise ForgeError("NATIVE_VERIFIER_MATCH_INPUT", f"{context} must be non-empty text")
             encoded = value.encode("utf-8")
             if len(encoded) > _VERIFIER_MATCH_MAX_TEXT_BYTES:
                 raise ForgeError(
@@ -3132,7 +3259,10 @@ class NativeForgeAdapter:
                     f"{context} must contain at most {_VERIFIER_MATCH_MAX_ITEMS} values",
                 )
             return self._sequence_value(
-                [byte_view(value, context=f"{context}[{index}]") for index, value in enumerate(values)]
+                [
+                    byte_view(value, context=f"{context}[{index}]")
+                    for index, value in enumerate(values)
+                ]
             )
 
         def optional_byte_view(value: object, *, context: str) -> dict[str, object]:
@@ -3166,9 +3296,7 @@ class NativeForgeAdapter:
             "requested_language": optional_byte_view(language, context="language"),
             "has_language": self._mncs_boolean(language is not None),
             "verifier_languages": text_sequence(verifier_languages, context="verifier languages"),
-            "requested_artifact_type": optional_byte_view(
-                artifact_type, context="artifact type"
-            ),
+            "requested_artifact_type": optional_byte_view(artifact_type, context="artifact type"),
             "has_artifact_type": self._mncs_boolean(artifact_type is not None),
             "verifier_artifact_types": text_sequence(
                 verifier_artifact_types, context="verifier artifact types"
@@ -3185,9 +3313,7 @@ class NativeForgeAdapter:
             "maximum_cost_tier": self._mncs_integer(maximum_tier),
         }
         abi = self.language_owned_abi()
-        input_type = self._abi_record_type(
-            abi, "VerifierMatchInput", context="VerifierMatchInput"
-        )
+        input_type = self._abi_record_type(abi, "VerifierMatchInput", context="VerifierMatchInput")
         record = self._record_value(input_type, "VerifierMatchInput", fields)
         request = {
             "schema_version": NATIVE_SCHEMA_VERSION,
@@ -3234,12 +3360,15 @@ class NativeForgeAdapter:
         if overlap_count != len(matched):
             raise ForgeError("NATIVE_ABI_MISMATCH", "native verifier overlap count is inconsistent")
         return NativeVerifierMatchDecision(
-            compatible=self._boolean(result_fields.get("compatible"), context="verifier compatibility"),
+            compatible=self._boolean(
+                result_fields.get("compatible"), context="verifier compatibility"
+            ),
             mode_supported=self._boolean(
                 result_fields.get("mode_supported"), context="verifier mode compatibility"
             ),
             uncertainty_supported=self._boolean(
-                result_fields.get("uncertainty_supported"), context="verifier uncertainty compatibility"
+                result_fields.get("uncertainty_supported"),
+                context="verifier uncertainty compatibility",
             ),
             language_supported=self._boolean(
                 result_fields.get("language_supported"), context="verifier language compatibility"
@@ -3262,9 +3391,7 @@ class NativeForgeAdapter:
             duration_seconds=invocation.duration_seconds,
         )
 
-    def verification_cost_admit(
-        self, verifier_cost: str | None, maximum_cost: str
-    ) -> bool:
+    def verification_cost_admit(self, verifier_cost: str | None, maximum_cost: str) -> bool:
         """Compare serialized cost-tier ordinals through the MNCS policy."""
 
         verifier_tier = _VERIFICATION_COST_TIERS.get(verifier_cost, -1)
@@ -3356,7 +3483,9 @@ class NativeForgeAdapter:
             ],
             "step_budget": 20_000,
         }
-        invocation = self._semantic_invocation(request, request_name="continuous-status-decision.json")
+        invocation = self._semantic_invocation(
+            request, request_name="continuous-status-decision.json"
+        )
         if not invocation.ok or invocation.payload is None:
             raise ForgeError("NATIVE_CONTINUOUS_UNKNOWN", "native status decision failed")
         if invocation.payload.get("status") != "returned":
@@ -3468,8 +3597,7 @@ class NativeForgeAdapter:
                 "workflow exit status is not a signed 64-bit integer",
             )
         if reported_status is not None and (
-            not isinstance(reported_status, str)
-            or reported_status not in _STATUS_VARIANTS
+            not isinstance(reported_status, str) or reported_status not in _STATUS_VARIANTS
         ):
             raise ForgeError(
                 "NATIVE_EXECUTION_RESULT_INPUT", "workflow reported status is not recognized"
@@ -3590,9 +3718,7 @@ class NativeForgeAdapter:
         state_type = self._abi_record_type(
             abi, "ProviderCapabilityState", context="ProviderCapabilityState"
         )
-        chunk_type = self._abi_record_type(
-            abi, "CapabilityChunk", context="CapabilityChunk"
-        )
+        chunk_type = self._abi_record_type(abi, "CapabilityChunk", context="CapabilityChunk")
         digest_type = self._abi_record_type(abi, "Digest32", context="Digest32")
         zero_digest = self._digest_value(
             bytes(32), context="unused capability", type_identity=digest_type
@@ -3627,10 +3753,7 @@ class NativeForgeAdapter:
         chunk_size = 16
         chunk_count = max(
             1,
-            *(
-                (len(values) + chunk_size - 1) // chunk_size
-                for values in normalized_lists
-            ),
+            *((len(values) + chunk_size - 1) // chunk_size for values in normalized_lists),
         )
         for chunk_index in range(chunk_count):
             offset = chunk_index * chunk_size
@@ -4072,8 +4195,12 @@ class NativeForgeAdapter:
                 )
             fields: dict[str, object] = {}
             for item in source_fields:
-                if (not isinstance(item, list) or len(item) != 2
-                        or not isinstance(item[0], str) or item[0] in fields):
+                if (
+                    not isinstance(item, list)
+                    or len(item) != 2
+                    or not isinstance(item[0], str)
+                    or item[0] in fields
+                ):
                     raise ForgeError(
                         "NATIVE_REQUEST_INVALID", "native record host fields are malformed"
                     )
@@ -4110,9 +4237,7 @@ class NativeForgeAdapter:
                 )
             raw_payload = raw.get("payload", [])
             if not isinstance(raw_payload, list):
-                raise ForgeError(
-                    "NATIVE_REQUEST_INVALID", "native finite payload is malformed"
-                )
+                raise ForgeError("NATIVE_REQUEST_INVALID", "native finite payload is malformed")
             payload: dict[str, object] = {}
             for item in raw_payload:
                 if (
@@ -4136,9 +4261,7 @@ class NativeForgeAdapter:
                     "NATIVE_REQUEST_INVALID", "native sequence host argument is malformed"
                 )
             return {"sequence": {"values": [cls._host_call_value(item) for item in values]}}
-        raise ForgeError(
-            "NATIVE_REQUEST_INVALID", f"unsupported native host argument kind: {kind}"
-        )
+        raise ForgeError("NATIVE_REQUEST_INVALID", f"unsupported native host argument kind: {kind}")
 
     @staticmethod
     def _mncs_integer(value: int) -> dict[str, object]:
@@ -4644,9 +4767,7 @@ class NativeForgeAdapter:
                 "NATIVE_LIFECYCLE_UNKNOWN", "native evidence bound is outside byte range"
             )
         if type(bundle_present) is not bool:
-            raise ForgeError(
-                "NATIVE_LIFECYCLE_UNKNOWN", "native bundle presence must be a boolean"
-            )
+            raise ForgeError("NATIVE_LIFECYCLE_UNKNOWN", "native bundle presence must be a boolean")
         self.ensure_available()
         event_list = [dict(event) for event in events]
         cache_key = (
