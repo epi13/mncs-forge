@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import json
-import os
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -12,6 +10,7 @@ from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 from conftest import with_native_latency_allowance
 
@@ -96,8 +95,15 @@ def test_event_kinds_preserve_security_and_attention_classifications() -> None:
         "public_contract_changed",
     }
     for kind in kinds:
-        assert supervisor._matches({"id": "classification", "action": "micro_verifier",
-                                    "maximum_cost": "low", "event_kinds": [kind]}, _event())
+        assert supervisor._matches(
+            {
+                "id": "classification",
+                "action": "micro_verifier",
+                "maximum_cost": "low",
+                "event_kinds": [kind],
+            },
+            _event(),
+        )
 
 
 def test_trigger_can_bind_contract_and_obligation_identities() -> None:
@@ -197,8 +203,7 @@ def test_zero_cursor_new_epoch_adopts_only_a_complete_replay() -> None:
     supervisor = _supervisor()
     supervisor.stream_identity = "stream-before-restart"
     events = [
-        {"stream_identity": "stream-after-restart", "cursor": cursor}
-        for cursor in range(1, 4)
+        {"stream_identity": "stream-after-restart", "cursor": cursor} for cursor in range(1, 4)
     ]
 
     class ReplayClient:
@@ -207,7 +212,11 @@ def test_zero_cursor_new_epoch_adopts_only_a_complete_replay() -> None:
 
         def request(self, method: str, params: dict[str, object] | None = None) -> object:
             assert method == "poll_events"
-            assert params == {"after_cursor": 0, "max_events": 8, "stream_identity": "stream-after-restart"}
+            assert params == {
+                "after_cursor": 0,
+                "max_events": 8,
+                "stream_identity": "stream-after-restart",
+            }
             return {
                 "stream_identity": "stream-after-restart",
                 "after_cursor": 0,
@@ -344,7 +353,9 @@ def test_unknown_action_keeps_reconciled_event_unknown() -> None:
         "reason": "incomplete compiler impact",
     }
     event = {**_event(), "reconciled": True, "impact_complete": False, "impact": None}
-    result = supervisor._process_event(SimpleNamespace(request=lambda *_args: {"generation": 7}), event)
+    result = supervisor._process_event(
+        SimpleNamespace(request=lambda *_args: {"generation": 7}), event
+    )
     assert result["status"] == "UNKNOWN"
 
 
@@ -396,7 +407,10 @@ class _GenerationStatusServer:
                         "current_cursor": cursor,
                     }
                     client.sendall(
-                        (json.dumps({"id": request.get("id"), "ok": True, "result": result}) + "\n").encode()
+                        (
+                            json.dumps({"id": request.get("id"), "ok": True, "result": result})
+                            + "\n"
+                        ).encode()
                     )
                 except (OSError, ValueError, TypeError, json.JSONDecodeError):
                     return
@@ -640,14 +654,27 @@ def test_superseding_generation_cancels_generic_process_tree(tmp_path: Path) -> 
     assert len(verifier_dispatches) == 1
     assert verifier_dispatches[0]["verifier_id"] == "verifier:test"
     assert dispatch_latency[0] < 1.5
+    latency_ms = {
+        "event-to-native-decision": cancellation["cancellation_event_to_decision_seconds"] * 1000,
+        "decision-to-cancel-request": cancellation["cancellation_decision_to_request_seconds"]
+        * 1000,
+        "request-to-tree-empty-observed": cancellation[
+            "cancellation_request_to_tree_empty_observed_seconds"
+        ]
+        * 1000,
+        "request-to-launcher-reaped-observed": cancellation[
+            "cancellation_request_to_launcher_reaped_observed_seconds"
+        ]
+        * 1000,
+        "request-to-cleanup-complete": cancellation[
+            "cancellation_request_to_cleanup_complete_observed_seconds"
+        ]
+        * 1000,
+        "generation-8-arrival-to-verifier-dispatch": dispatch_latency[0] * 1000,
+    }
     print(
         "supersession latency (ms): "
-        f"event-to-native-decision={cancellation['cancellation_event_to_decision_seconds'] * 1000:.3f}, "
-        f"decision-to-cancel-request={cancellation['cancellation_decision_to_request_seconds'] * 1000:.3f}, "
-        f"request-to-tree-empty-observed={cancellation['cancellation_request_to_tree_empty_observed_seconds'] * 1000:.3f}, "
-        f"request-to-launcher-reaped-observed={cancellation['cancellation_request_to_launcher_reaped_observed_seconds'] * 1000:.3f}, "
-        f"request-to-cleanup-complete={cancellation['cancellation_request_to_cleanup_complete_observed_seconds'] * 1000:.3f}, "
-        f"generation-8-arrival-to-verifier-dispatch={dispatch_latency[0] * 1000:.3f}"
+        + ", ".join(f"{name}={value:.3f}" for name, value in latency_ms.items())
     )
 
 
@@ -677,6 +704,7 @@ def test_reconciled_security_trigger_runs_bounded_verifier_and_reuses_evidence(
             },
         )
     )
+
     # The coordinator's trigger/evidence behavior is exercised with a fixture
     # Runner. Resource-envelope enforcement has separate fake-cgroup tests, so
     # this test never starts a host systemd scope.
@@ -821,7 +849,7 @@ def test_ravel_plan_passes_existing_commons_family_overlay(tmp_path: Path) -> No
 
     class Config:
         root = tmp_path
-        continuous_settings = {
+        continuous_settings: ClassVar[dict[str, object]] = {
             "library_paths": [],
             "cross_repository": True,
             "family_graph_file": "family/semantic-edges-v1.json",
@@ -865,8 +893,6 @@ def test_ravel_plan_passes_existing_commons_family_overlay(tmp_path: Path) -> No
     assert plan["selection"]["selected_test_identities"] == []  # type: ignore[index]
     command = output_commands[0]
     assert "--cross-repository" in command
-    assert command[command.index("--family-graph") + 1].endswith(
-        "family/semantic-edges-v1.json"
-    )
+    assert command[command.index("--family-graph") + 1].endswith("family/semantic-edges-v1.json")
     assert command[command.index("--commons-root") + 1].endswith("/MNCS-Commons")
     assert command[command.index("--repository") + 1] == "mncs-forge"

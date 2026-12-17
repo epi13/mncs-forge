@@ -14,6 +14,10 @@ def _verifier_modes(mode: str) -> str:
     return json.dumps(["development", "evaluator"] if mode == "PASS" else ["development"])
 
 
+def _toml_field(key: str, value: object) -> str:
+    return f"{key} = {json.dumps(value)}\n"
+
+
 def with_native_latency_allowance(config: ForgeConfig) -> ForgeConfig:
     """Copy the fixture config with headroom for native-toolchain latency.
 
@@ -74,8 +78,13 @@ def project(tmp_path: Path) -> Path:
             f"command = {json.dumps([python, str(fixture), mode])}\n"
             'transport = "stdio-jsonl"\n'
             "required = false\n"
-            f"capabilities = {json.dumps(['bounded-structural', 'security-micro'] if mode.startswith('SECURITY_') else ['bounded-structural'])}\n"
-            f"identity = {json.dumps('fake-' + mode.lower())}\n"
+            + _toml_field(
+                "capabilities",
+                ["bounded-structural", "security-micro"]
+                if mode.startswith("SECURITY_")
+                else ["bounded-structural"],
+            )
+            + f"identity = {json.dumps('fake-' + mode.lower())}\n"
             'version = "1"\n'
         )
         for name, mode in providers
@@ -84,8 +93,11 @@ def project(tmp_path: Path) -> Path:
         (
             "[[workflows]]\n"
             f"name = {json.dumps(name)}\n"
-            f"category = {json.dumps('sanitizers' if mode.startswith('SECURITY_') else 'bounded_structural_analysis')}\n"
-            f"mode = {json.dumps('both' if name == 'provider-pass' else 'development')}\n"
+            + _toml_field(
+                "category",
+                "sanitizers" if mode.startswith("SECURITY_") else "bounded_structural_analysis",
+            )
+            + f"mode = {json.dumps('both' if name == 'provider-pass' else 'development')}\n"
             f"command = {json.dumps([python, str(fixture), mode])}\n"
             "provider_protocol = true\n"
             f"provider_id = {json.dumps(name)}\n"
@@ -99,10 +111,24 @@ def project(tmp_path: Path) -> Path:
             'version = "1"\n'
             f"workflow = {json.dumps(name)}\n"
             f"provider = {json.dumps(name)}\n"
-            f"method = {json.dumps('security-micro' if mode.startswith('SECURITY_') else 'bounded-structural')}\n"
-            f"claim = {json.dumps(('Bounded security micro-verifier claim for ' if mode.startswith('SECURITY_') else 'Fixture bounded claim for ') + mode)}\n"
-            f"category = {json.dumps('sanitizers' if mode.startswith('SECURITY_') else 'bounded_structural_analysis')}\n"
-            f"modes = {_verifier_modes(mode)}\n"
+            + _toml_field(
+                "method",
+                "security-micro" if mode.startswith("SECURITY_") else "bounded-structural",
+            )
+            + _toml_field(
+                "claim",
+                (
+                    "Bounded security micro-verifier claim for "
+                    if mode.startswith("SECURITY_")
+                    else "Fixture bounded claim for "
+                )
+                + mode,
+            )
+            + _toml_field(
+                "category",
+                "sanitizers" if mode.startswith("SECURITY_") else "bounded_structural_analysis",
+            )
+            + f"modes = {_verifier_modes(mode)}\n"
             'languages = ["python"]\n'
             'artifact_types = ["source"]\n'
             'scopes = ["file"]\n'

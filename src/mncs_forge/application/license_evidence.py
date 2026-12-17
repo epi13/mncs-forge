@@ -68,7 +68,8 @@ def compute_content_digest(record: dict[str, Any]) -> str:
 
 
 def _read_source(
-    root: Path, name: str,
+    root: Path,
+    name: str,
 ) -> tuple[bytes | None, dict[str, Any] | None, str | None]:
     """Read one expected root-level source without following an escape.
 
@@ -124,11 +125,16 @@ def _metadata_summary(value: Any) -> dict[str, Any]:
         return {"raw": value[:200], "truncated": len(value) > 200}
     serialized = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     kind = (
-        "null" if value is None
-        else "boolean" if isinstance(value, bool)
-        else "number" if isinstance(value, (int, float))
-        else "object" if isinstance(value, dict)
-        else "array" if isinstance(value, list)
+        "null"
+        if value is None
+        else "boolean"
+        if isinstance(value, bool)
+        else "number"
+        if isinstance(value, (int, float))
+        else "object"
+        if isinstance(value, dict)
+        else "array"
+        if isinstance(value, list)
         else "other"
     )
     return {
@@ -380,11 +386,7 @@ def scan_license_evidence(config: ForgeConfig) -> dict[str, Any]:
             }
         )
 
-    subject = {
-        "artifact_refs": [
-            {"id": f"project:{config.project_identity}", "role": "subject"}
-        ]
-    }
+    subject = {"artifact_refs": [{"id": f"project:{config.project_identity}", "role": "subject"}]}
     # This stable identity excludes scan time and derived wording. It binds
     # the subject to the exact bytes and availability state of every bounded
     # input, including files with no license declaration.

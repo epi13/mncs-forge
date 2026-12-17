@@ -58,7 +58,9 @@ class RecoveryService:
                             "RECOVERY_ACTION_MALFORMED",
                             "recovered verifier result has wrong type",
                         )
-                    committed = self.record_store.commit("verifier-results", "verifier_result", result)
+                    committed = self.record_store.commit(
+                        "verifier-results", "verifier_result", result
+                    )
                     results.append(committed)
                     terminal_action_ids.add(action_id)
             except ForgeError as exc:

@@ -69,9 +69,7 @@ def test_language_discovery_reaches_workspace_sibling_from_worktree(
         / "mncs_native.py"
     )
     source.parent.mkdir(parents=True)
-    language_root = _fake_language_root(
-        workspace / "mncs-language", release_ns=None, debug_ns=None
-    )
+    language_root = _fake_language_root(workspace / "mncs-language", release_ns=None, debug_ns=None)
     monkeypatch.setattr(mncs_native, "__file__", str(source))
     monkeypatch.delenv("MNCS_LANGUAGE_ROOT", raising=False)
 

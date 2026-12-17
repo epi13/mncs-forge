@@ -1,10 +1,11 @@
 """Compiler scratch is disposable without taking over another live build."""
+
 import fcntl
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -18,9 +19,8 @@ def test_success_failure_and_live_lease(tmp_path):
         assert scratch.prune_inactive(tmp_path) == 0
         assert directory.is_dir()
     assert not directory.exists()
-    with pytest.raises(RuntimeError):
-        with scratch.workspace(tmp_path) as directory:
-            raise RuntimeError("failed compile")
+    with pytest.raises(RuntimeError), scratch.workspace(tmp_path) as directory:
+        raise RuntimeError("failed compile")
     assert not directory.exists()
 
 
@@ -38,7 +38,7 @@ def test_compiler_scratch_does_not_reacquire_the_environment_checkout_lock(tmp_p
 
 
 def test_killed_owner_leaves_a_recognized_orphan_that_the_next_build_reaps(tmp_path):
-    script = '''
+    script = """
 import os,sys,time
 from pathlib import Path
 from mncs_forge.compile_workspace import workspace
@@ -46,9 +46,10 @@ with workspace(Path(sys.argv[1])) as directory:
     (directory / 'backend.json').write_text('artifact')
     print(directory,flush=True)
     time.sleep(30)
-'''
-    process = subprocess.Popen([sys.executable, "-c", script, str(tmp_path)],
-                               stdout=subprocess.PIPE, text=True)
+"""
+    process = subprocess.Popen(
+        [sys.executable, "-c", script, str(tmp_path)], stdout=subprocess.PIPE, text=True
+    )
     try:
         directory = Path(process.stdout.readline().strip())
         assert directory.is_dir()
@@ -69,6 +70,17 @@ def orphan(root):
     (directory / scratch.MARKER).write_text(json.dumps(scratch._owner(directory, root.stat())))
     (directory / "backend.json").write_text("artifact")
     return directory
+
+
+def test_empty_git_marker_does_not_keep_inactive_scratch(tmp_path):
+    git_root = tmp_path / "uninitialized-repository"
+    (git_root / ".git").mkdir(parents=True)
+    root = git_root / "workspace"
+    root.mkdir()
+    directory = orphan(root)
+
+    assert scratch.prune_inactive(root) == 1
+    assert not directory.exists()
 
 
 def test_unmarked_symlink_replaced_and_extra_file_directories_are_preserved(tmp_path):

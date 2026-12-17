@@ -366,9 +366,7 @@ def build_mncs_execution_receipt(
                 observation.capabilities.filesystem_isolation
             ),
             "network_restriction": _capability_state(observation.capabilities.network_isolation),
-            "process_restriction": _capability_state(
-                observation.capabilities.process_count_limit
-            ),
+            "process_restriction": _capability_state(observation.capabilities.process_count_limit),
             "resource_limits": _resource_limit_state(observation.capabilities),
             "test_bundle_integrity": test_bundle_integrity,
             "result_integrity": result_integrity,

@@ -1,16 +1,17 @@
 """Local compiler scratch lifetime, including recovery after owner death."""
+
 from __future__ import annotations
 
-from contextlib import contextmanager
 import fcntl
 import json
 import os
-from pathlib import Path
 import shutil
 import stat
 import subprocess
 import tempfile
-from typing import Iterator
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 PREFIX = ".mncs-native-artifact-"
 MARKER = ".compile-owner.json"
@@ -20,7 +21,7 @@ FILES = {MARKER, LEASE, "backend.json", "result.json"}
 
 
 @contextmanager
-def _root_lock(root: Path):
+def _root_lock(root: Path) -> Iterator[os.stat_result]:
     # Keep scratch coordination out of the checkout-directory lock namespace.
     # Environment holds a directory flock across provider execution, so taking
     # that same lock from a native compile invoked by a test deadlocks the
@@ -64,10 +65,16 @@ def _root_lock(root: Path):
         os.close(descriptor)
 
 
-def _owner(directory: Path, parent) -> dict:
+def _owner(directory: Path, parent: os.stat_result) -> dict[str, int | str]:
     metadata = directory.lstat()
-    return {"schema_version": SCHEMA, "device": metadata.st_dev, "inode": metadata.st_ino,
-            "parent_device": parent.st_dev, "parent_inode": parent.st_ino, "uid": os.getuid()}
+    return {
+        "schema_version": SCHEMA,
+        "device": metadata.st_dev,
+        "inode": metadata.st_ino,
+        "parent_device": parent.st_dev,
+        "parent_inode": parent.st_ino,
+        "uid": os.getuid(),
+    }
 
 
 def _in_use(name: str) -> bool:
@@ -103,29 +110,39 @@ def _in_use(name: str) -> bool:
     return False
 
 
-def _prune(root: Path, parent) -> int:
+def _prune(root: Path, parent: os.stat_result) -> int:
     removed = 0
     for directory in root.glob(PREFIX + "*"):
         descriptor = None
         try:
             metadata = directory.lstat()
-            if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != os.getuid()
-                    or metadata.st_mode & 0o077):
+            if (
+                not stat.S_ISDIR(metadata.st_mode)
+                or metadata.st_uid != os.getuid()
+                or metadata.st_mode & 0o077
+            ):
                 continue
             marker_fd = os.open(directory / MARKER, os.O_RDONLY | os.O_NOFOLLOW)
             with os.fdopen(marker_fd) as stream:
-                if os.fstat(stream.fileno()).st_size > 4096 or json.load(stream) != _owner(directory, parent):
+                if os.fstat(stream.fileno()).st_size > 4096 or json.load(stream) != _owner(
+                    directory, parent
+                ):
                     continue
-            if any(child.name not in FILES or not stat.S_ISREG(child.lstat().st_mode)
-                   for child in directory.iterdir()):
+            if any(
+                child.name not in FILES or not stat.S_ISREG(child.lstat().st_mode)
+                for child in directory.iterdir()
+            ):
                 continue
             tracked = subprocess.run(
                 ["git", "-C", str(root), "ls-files", "-z", "--", str(directory)],
-                capture_output=True, timeout=3,
+                capture_output=True,
+                timeout=3,
             )
-            if tracked.stdout or (tracked.returncode and any(
-                (ancestor / ".git").exists() for ancestor in (root, *root.parents)
-            )):
+            git_metadata = any(
+                metadata.is_file() or (metadata.is_dir() and (metadata / "HEAD").is_file())
+                for metadata in (ancestor / ".git" for ancestor in (root, *root.parents))
+            )
+            if tracked.stdout or (tracked.returncode and git_metadata):
                 continue
             descriptor = os.open(directory / LEASE, os.O_RDWR | os.O_NOFOLLOW)
             try:
@@ -158,7 +175,9 @@ def workspace(root: Path) -> Iterator[Path]:
             _prune(root, parent)
             temporary = tempfile.TemporaryDirectory(prefix=PREFIX, dir=root)
             directory = Path(temporary.name)
-            descriptor = os.open(directory / LEASE, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            descriptor = os.open(
+                directory / LEASE, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600
+            )
             fcntl.flock(descriptor, fcntl.LOCK_EX)
             (directory / MARKER).write_text(json.dumps(_owner(directory, parent), sort_keys=True))
         yield directory

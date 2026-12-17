@@ -392,9 +392,7 @@ class PodmanRunner:
             # The transport helper substitutes the actual transient-service
             # cgroup path before exec.  Podman's complete container tree then
             # inherits this service's memory/PID limits and KillMode cleanup.
-            container_argv.append(
-                f"--cgroup-parent={CURRENT_CGROUP_PARENT_PLACEHOLDER}"
-            )
+            container_argv.append(f"--cgroup-parent={CURRENT_CGROUP_PARENT_PLACEHOLDER}")
         for source, target in mounts:
             # ``Z`` gives the container a private SELinux label so declared
             # writable mounts are usable on SELinux hosts; podman may relabel

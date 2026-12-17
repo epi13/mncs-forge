@@ -152,4 +152,11 @@ def test_durable_verifier_action_is_recovered_once_as_terminal_unknown(
     assert len(results) == 1
     assert results[0].payload["status"] == "UNKNOWN"
     assert results[0].payload["operational_error"]["code"] == "VERIFIER_ACTION_STRANDED"  # type: ignore[index]
-    assert len(Forge(config, record_store=LocalRecordStore(config.state_dir)).ledger.records("verifier_result")) == 1
+    assert (
+        len(
+            Forge(config, record_store=LocalRecordStore(config.state_dir)).ledger.records(
+                "verifier_result"
+            )
+        )
+        == 1
+    )

@@ -47,13 +47,19 @@ def test_status_aggregation_delegates_recognized_values_to_native_kernel() -> No
         observed.append(list(statuses))
         return "UNKNOWN" if "UNKNOWN" in statuses else "PASS"
 
-    assert aggregate_status_with_native(
-        ["PASS", "ignored", "UNKNOWN"], native_status_aggregate=native_aggregate
-    ) == "UNKNOWN"
+    assert (
+        aggregate_status_with_native(
+            ["PASS", "ignored", "UNKNOWN"], native_status_aggregate=native_aggregate
+        )
+        == "UNKNOWN"
+    )
     assert observed == [["PASS", "UNKNOWN"]]
-    assert aggregate_status_with_native(
-        [], native_status_aggregate=lambda _statuses: "REVIEW_REQUIRED"
-    ) == "UNKNOWN"
+    assert (
+        aggregate_status_with_native(
+            [], native_status_aggregate=lambda _statuses: "REVIEW_REQUIRED"
+        )
+        == "UNKNOWN"
+    )
 
     with pytest.raises(ForgeError, match="native status aggregate is not recognized"):
         aggregate_status_with_native(

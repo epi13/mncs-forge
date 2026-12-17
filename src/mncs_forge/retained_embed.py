@@ -14,7 +14,7 @@ import json
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 
 class RetainedEmbedError(RuntimeError):
@@ -29,9 +29,9 @@ CALL_SECONDS_RETAINED = 1024
 class RetainedEmbedSession:
     """One verified artifact retained across typed named-entrypoint calls."""
 
-    _libraries: dict[str, ctypes.CDLL] = {}
-    _library_digests: dict[str, str] = {}
-    _load_lock = threading.RLock()
+    _libraries: ClassVar[dict[str, ctypes.CDLL]] = {}
+    _library_digests: ClassVar[dict[str, str]] = {}
+    _load_lock: ClassVar[Any] = threading.RLock()
 
     @classmethod
     def _library(cls, path: Path) -> ctypes.CDLL:
@@ -45,7 +45,9 @@ class RetainedEmbedSession:
         library = cls._libraries.get(key)
         if library is not None:
             if cls._library_digests[key] != sha:
-                raise RetainedEmbedError("loaded executor bytes changed; restart with the selected executor")
+                raise RetainedEmbedError(
+                    "loaded executor bytes changed; restart with the selected executor"
+                )
             return library
         if not path.is_file():
             raise RetainedEmbedError(f"mncs-embed library not found: {path}")
@@ -157,9 +159,7 @@ class RetainedEmbedSession:
             }
         )
 
-    def _call_payload(
-        self, call: dict[str, object]
-    ) -> tuple[dict[str, object], float]:
+    def _call_payload(self, call: dict[str, object]) -> tuple[dict[str, object], float]:
         if self.closed or self._handle is None:
             raise RetainedEmbedError("retained mncs-embed session is closed")
         request = [call]

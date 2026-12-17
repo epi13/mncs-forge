@@ -37,6 +37,24 @@
       "contract_identity": "mncs.pressure-registry/1",
       "runner": "declaration",
       "surface": "pressure-routing"
+    },
+    {
+      "identity": "mncs-forge:store-persistent-object",
+      "contract_identity": "mncs.store.persistent-object/1",
+      "runner": "declaration",
+      "surface": "typed-record-generation-reopen"
+    },
+    {
+      "identity": "mncs-forge:store-typed-relations",
+      "contract_identity": "mncs.store.typed-relations/2",
+      "runner": "declaration",
+      "surface": "generic-relation-projection"
+    },
+    {
+      "identity": "mncs-forge:store-commit-feed",
+      "contract_identity": "mncs.store.commit-feed/1",
+      "runner": "declaration",
+      "surface": "commit-feed-index-rebuild"
     }
   ]
 }

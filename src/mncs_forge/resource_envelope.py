@@ -52,6 +52,7 @@ class ResourceSemantics(Protocol):
         self, observation: Mapping[str, object]
     ) -> NativeResourceOutcomeDecision: ...
 
+
 SLICE_NAME = "mncs-forge-verification.slice"
 MAX_VERIFIER_ENVIRONMENT_BYTES = 1024 * 1024
 _COUNTER_MAX = (1 << 63) - 1
@@ -223,7 +224,7 @@ class SystemdCgroupEnvelope:
             raise ForgeError(
                 "NATIVE_RESOURCE_POLICY_UNAVAILABLE",
                 "MNCS resource policy is required to construct a cgroup envelope",
-        )
+            )
         self._resource_semantics = resource_semantics
         self._budget_decision = resource_semantics.resource_budget_select(
             {
@@ -521,13 +522,21 @@ class SystemdCgroupEnvelope:
                 f"{decision.required_headroom_bytes}-byte admission headroom"
             )
         elif decision.reason == "ActiveProcessTree":
-            metric, bound, observed = "concurrency", self.budget.concurrency_max if self.budget else 1, active_tasks
+            metric, bound, observed = (
+                "concurrency",
+                self.budget.concurrency_max if self.budget else 1,
+                active_tasks,
+            )
             message = "an earlier verification process tree is still active in the protected slice"
         elif decision.reason == "ExecutionSlotOccupied":
             metric, bound, observed = "concurrency", 1, 1
             message = "another Forge verification already occupies the single execution slot"
         elif decision.reason == "ProcessCountUnknown":
-            metric, bound, observed = "process-count", self.budget.tasks_max if self.budget else None, None
+            metric, bound, observed = (
+                "process-count",
+                self.budget.tasks_max if self.budget else None,
+                None,
+            )
             message = "the verification cgroup process count cannot be observed"
         elif decision.reason == "InvalidRuntime":
             metric, bound, observed = "wall-duration", None, None
@@ -540,7 +549,9 @@ class SystemdCgroupEnvelope:
             message,
             details={
                 "resource_evidence": {
-                    "resource_envelope_identity": self.budget.envelope_identity if self.budget else None,
+                    "resource_envelope_identity": self.budget.envelope_identity
+                    if self.budget
+                    else None,
                     "resource_metric": metric,
                     "resource_bound": bound,
                     "resource_observed": observed,
@@ -548,7 +559,9 @@ class SystemdCgroupEnvelope:
                     "cgroup_available_memory_bytes": cgroup_available_memory,
                     "resource_exhausted": False,
                     "deferred": deferred,
-                    "limitation": self._limitation if code == "RESOURCE_ENVELOPE_UNAVAILABLE" else None,
+                    "limitation": self._limitation
+                    if code == "RESOURCE_ENVELOPE_UNAVAILABLE"
+                    else None,
                     "native_admission_reason": decision.reason,
                     "cleanup_succeeded": True,
                 }
@@ -611,7 +624,9 @@ class SystemdCgroupEnvelope:
                 )
             except ForgeError as admission_error:
                 raise admission_error from error
-            raise ForgeError("RESOURCE_ADMISSION_UNKNOWN", "native admission allowed a locked slot") from error
+            raise ForgeError(
+                "RESOURCE_ADMISSION_UNKNOWN", "native admission allowed a locked slot"
+            ) from error
 
     def prepare_execution(
         self,
@@ -898,9 +913,7 @@ class SystemdCgroupEnvelope:
         if start_before is None or start_before != start_after:
             return {}
         memberships = [
-            line.partition("::")[2]
-            for line in cgroup.splitlines()
-            if line.startswith("0::")
+            line.partition("::")[2] for line in cgroup.splitlines() if line.startswith("0::")
         ]
         expected_group = "/" + group.strip("/")
         if len(memberships) != 1 or memberships[0] != expected_group:
@@ -1320,10 +1333,7 @@ class SystemdCgroupEnvelope:
                 )
             except (OSError, ValueError):
                 return None
-        if (
-            properties.get("LoadState") == "loaded"
-            and properties.get("ActiveState") == "inactive"
-        ):
+        if properties.get("LoadState") == "loaded" and properties.get("ActiveState") == "inactive":
             with self._active_lock:
                 self._slice_cgroup_group = None
             if filename in {"pids.current", "memory.current"}:

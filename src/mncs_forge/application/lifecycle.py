@@ -90,9 +90,7 @@ class LifecycleContext:
             if observe_freeze_bindings
             else {}
         )
-        native_identity = (
-            self.native.semantic_input_identity() if self.native is not None else None
-        )
+        native_identity = self.native.semantic_input_identity() if self.native is not None else None
         cache_key = (
             self.mode,
             observe_epoch_authority,

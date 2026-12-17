@@ -40,9 +40,7 @@ class ProviderService:
         self.native_capability_policy = native_capability_policy
 
     def _aggregate_status(self, statuses: Iterable[str]) -> str:
-        return aggregate_status(
-            statuses, native_status_aggregate=self.native_status_aggregate
-        )
+        return aggregate_status(statuses, native_status_aggregate=self.native_status_aggregate)
 
     def _require_development(self) -> None:
         if self.mode != "development":
@@ -390,17 +388,13 @@ class ProviderService:
                     not in item["last_probe_result"].get("unsupported_constructs", [])
                 ]
                 candidate_provider_ids = sorted(str(item["provider_id"]) for item in candidates)
-                established_provider_ids = sorted(
-                    str(item["provider_id"]) for item in established
-                )
+                established_provider_ids = sorted(str(item["provider_id"]) for item in established)
             else:
                 policy_results: dict[str, NativeProviderCapabilityDecision] = {}
                 for provider_id, item in inventory.items():
                     provider = self.config.providers[provider_id]
                     probe = item["last_probe_result"]
-                    probed = (
-                        probe.get("probed_capabilities", []) if isinstance(probe, dict) else []
-                    )
+                    probed = probe.get("probed_capabilities", []) if isinstance(probe, dict) else []
                     unsupported = (
                         probe.get("unsupported_constructs", []) if isinstance(probe, dict) else []
                     )
