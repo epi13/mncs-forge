@@ -112,3 +112,30 @@ def test_process_request_rejects_input_above_native_contract_before_invocation()
 
     assert error.value.code == "PROCESS_INPUT_LIMIT"
     assert session.calls == []
+
+
+def test_start_containment_failure_survives_reap(tmp_path):
+    from mncs_forge.adapters import LocalProcessRunner
+    from mncs_forge.process_effect import OwnedProcess
+
+    class Provider:
+        def process_effect_client(self):
+            return self
+
+        def start(self, *args, **kwargs):
+            return OwnedProcess({}, "check"), {
+                "status": "Unknown",
+                "containment_supported": False,
+                "stderr": b"Failed to connect to user scope bus via local transport: private",
+            }
+
+        def reap(self, process):
+            return {"status": "Unknown", "stdout": b"", "stderr": b"", "cleanup_complete": False}
+
+    session = LocalProcessRunner(process_capability=Provider()).run(
+        ["check"], cwd=tmp_path, timeout=1, output_cap=256, environment={}
+    )
+    assert session.error_code == "PROCESS_CLEANUP_UNKNOWN"
+    assert session.result is None
+    assert "systemd user bus unreachable" in session.error_message
+    assert "private" not in session.error_message

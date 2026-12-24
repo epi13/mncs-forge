@@ -432,9 +432,20 @@ class LocalProcessRunner:
                 "ResourceExhausted": "RESOURCE_LIMIT",
                 "OutputExhausted": "OUTPUT_LIMIT",
             }.get(str(status), "PROCESS_CLEANUP_UNKNOWN")
+            message = (
+                f"MNCS process lifecycle ended as {status}; "
+                "cleanup must be established before accepting a result"
+            )
+            if started.get("status") == "Unknown" and started.get("containment_supported") is False:
+                message += ". Process containment was unavailable at startup"
+                diagnostic = started.get("stderr")
+                if isinstance(diagnostic, bytes) and diagnostic.startswith(
+                    b"Failed to connect to user scope bus"
+                ):
+                    message += " (systemd user bus unreachable)"
             error = ForgeError(
                 error_code,
-                f"MNCS process lifecycle ended as {status}; cleanup must be established before accepting a result",
+                message,
                 details={
                     "resource_evidence": resource_observations,
                     "process_observation": observation,
