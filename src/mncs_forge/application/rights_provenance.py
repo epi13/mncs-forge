@@ -26,7 +26,7 @@ from .workflows import DevelopmentWorkflowService
 
 RIGHTS_CONTRACT = "mncs-rights-provenance/manifest@0.2.0"
 RIGHTS_SCHEMA_VERSION = "0.2.0"
-SUPPORTED_MANIFEST_VERSIONS = ("0.2.0", "0.1.0")
+SUPPORTED_MANIFEST_VERSIONS = ("0.3.0", "0.2.0", "0.1.0")
 RIGHTS_SPEC_REPOSITORY = "https://github.com/epi13/mncs-rights-provenance"
 RIGHTS_MODES = frozenset({"observe", "advisory", "enforced"})
 
@@ -39,7 +39,9 @@ LEGAL_LIMITATIONS = [
 
 
 def _schema(schema_version: str = RIGHTS_SCHEMA_VERSION) -> dict[str, Any]:
-    if schema_version == "0.2.0":
+    if schema_version == "0.3.0":
+        resource_name = "mncs-rights-manifest-0.3.schema.json"
+    elif schema_version == "0.2.0":
         resource_name = "mncs-rights-manifest-0.2.schema.json"
     elif schema_version == "0.1.0":
         resource_name = "mncs-rights-manifest-0.1.schema.json"
@@ -292,6 +294,31 @@ def _policy_projection(mode: str, evidence_status: str, blockers: list[str]) -> 
     }
 
 
+def _rights_release_projection(manifest: Mapping[str, object]) -> dict[str, object]:
+    """Use the Rights-owned evaluator. Do not infer file checks from declarations."""
+    try:
+        from mncs_rights_provenance.graph import check_graph_integrity
+        from mncs_rights_provenance.manifest import compute_manifest_identity
+        from mncs_rights_provenance.policy import evaluate_policy
+        from mncs_rights_provenance.policy_input import policy_input_from_manifest
+        from mncs_rights_provenance.validation import validate_manifest_structure
+    except ImportError:
+        return {"status": "UNKNOWN", "reason": "Rights evaluator unavailable"}
+    document = dict(manifest)
+    identity = compute_manifest_identity(document)
+    issues = validate_manifest_structure(document)
+    if "manifest_identity" in document and document["manifest_identity"] != identity:
+        issues.append("canonical manifest identity mismatch")
+    if issues:
+        return {"status": "FAIL", "reason": "; ".join(issues[:5]), "identity": identity}
+    graph_ok, _ = check_graph_integrity(document)
+    report = evaluate_policy(policy_input_from_manifest(document, graph_invalid=not graph_ok))
+    status = {"blocked": "FAIL", "invalid": "FAIL", "pass": "PASS"}.get(report.outcome, "UNKNOWN")
+    return {"status": status, "identity": identity, "reason": report.outcome,
+            "policy": report.to_dict(), "artifact_hash_checked": False,
+            "external_references_checked": False}
+
+
 def assess_manifest(
     manifest: Mapping[str, object],
     *,
@@ -310,6 +337,8 @@ def assess_manifest(
         raise ForgeError("RIGHTS_POLICY_MODE", f"unsupported rights/provenance mode: {mode}")
 
     candidate = _candidate_identity(lifecycle, candidate_identity)
+    version = manifest.get("schema_version")
+    projection: dict[str, object] | None = None
     errors = _validation_errors(manifest)
     contract_status = "PASS" if not errors else "FAIL"
     blockers = list(errors)
@@ -349,7 +378,12 @@ def assess_manifest(
                 blockers.append("human review rejected the artifact")
 
         rights_value = manifest.get("rights")
-        if isinstance(rights_value, Mapping):
+        if version == "0.3.0":
+            projection = _rights_release_projection(manifest)
+            rights_status = str(projection["status"])
+            if rights_status != "PASS":
+                blockers.append(f"Rights release assessment: {projection['reason']}")
+        elif isinstance(rights_value, Mapping):
             rights_status, rights_blockers = _rights_basis_status(rights_value, lifecycle)
             blockers.extend(rights_blockers)
 
@@ -371,9 +405,10 @@ def assess_manifest(
         else {}
     )
     return {
-        "contract": RIGHTS_CONTRACT,
+        "contract": "mncs-rights-provenance/manifest@0.3.0" if version == "0.3.0" else RIGHTS_CONTRACT,
         "contract_repository": RIGHTS_SPEC_REPOSITORY,
-        "contract_schema_version": RIGHTS_SCHEMA_VERSION,
+        "contract_schema_version": "0.3.0" if version == "0.3.0" else RIGHTS_SCHEMA_VERSION,
+        **({"rights_release_projection": projection} if projection is not None else {}),
         "candidate_identity": candidate,
         "manifest_source": source,
         "manifest_identity": local_json_identity(dict(manifest)),
