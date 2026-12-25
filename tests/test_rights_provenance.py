@@ -230,3 +230,76 @@ def test_candidate_comparison_reports_rights_domain_side_by_side(
     for item in result["candidates"]:  # type: ignore[union-attr]
         assert item["rights_provenance"]["legal_conclusion"] == "NOT_MADE"
         assert item["rights_provenance"]["policy_mode"] == "observe"
+
+
+def test_draft_manifest_connects_scan_license_evidence_including_cargo_toml(
+    config: ForgeConfig, project: Path
+) -> None:
+    (project / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\nversion = "0.1.0"\nlicense = "Apache-2.0"\n',
+        encoding="utf-8",
+    )
+    forge = Forge(config)
+    _begin_and_register(forge)
+    rights = forge.claim_status()["rights_provenance"]
+    assert isinstance(rights, dict)
+    draft = rights["draft_manifest"]
+    assert isinstance(draft, dict)
+    process_evidence = draft["provenance"]["process_evidence"]  # type: ignore[index]
+    assert any(
+        item.get("kind") == "forge-analysis"
+        and str(item.get("reference", "")).startswith("mncs-forge://license-evidence/")
+        for item in process_evidence
+    )
+    sources = draft["rights"]["sources"]  # type: ignore[index]
+    assert any(
+        src.get("reference") == "Cargo.toml"
+        and src.get("license") == "Apache-2.0"
+        and src.get("license_status") == "unknown"
+        for src in sources
+    )
+
+
+@pytest.mark.parametrize("schema_version", ["0.2.0", "0.3.0"])
+def test_canonical_fourteen_gate_evaluator_used_for_0_2_0_and_0_3_0(
+    config: ForgeConfig, project: Path, schema_version: str
+) -> None:
+    initial = Forge(config)
+    candidate = _begin_and_register(initial)
+    candidate_id = str(candidate["candidate_id"])
+    manifest: dict[str, object] = {
+        "schema_version": schema_version,
+        "spec_profile": "canonical-release",
+        "artifact": {
+            "id": candidate_id,
+            "class": "source-code",
+            "paths": ["candidate/main.py"],
+        },
+        "provenance": {
+            "origin_classification": "human-authored",
+            "participants": [{"type": "human", "role": "author", "name": "alice"}],
+            "process_evidence": [],
+        },
+        "rights": {
+            "distribution_license": "Apache-2.0",
+            "copyright_status": "human-authorship-confirmed",
+            "rights_basis": "project-owned-or-controlled",
+            "third_party_material": "none-known",
+            "sources": [],
+        },
+        "review": {
+            "technical_validation": "passed",
+            "provenance_validation": "passed",
+            "human_acceptance": "accepted",
+        },
+    }
+    forge = Forge(_with_policy(config, project, manifest, mode="enforced"))
+    rights = forge.claim_status()["rights_provenance"]
+    assert isinstance(rights, dict)
+    projection = rights.get("rights_release_projection")
+    assert isinstance(projection, dict)
+    policy = projection.get("policy")
+    assert isinstance(policy, dict)
+    assert len(policy.get("gate_results", [])) == 14
+    assert projection["status"] == "PASS"
+    assert rights["evidence_status"] == "PASS"

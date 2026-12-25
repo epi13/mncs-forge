@@ -243,6 +243,7 @@ def scan_license_evidence(config: ForgeConfig) -> dict[str, Any]:
     for name, parser, selector in (
         ("pyproject.toml", "toml", "/project/license"),
         ("package.json", "json", "/license"),
+        ("Cargo.toml", "cargo-toml", "/package/license"),
     ):
         source, source_ref, problem = _read_source(root, name)
         if problem is not None:
@@ -277,25 +278,64 @@ def scan_license_evidence(config: ForgeConfig) -> dict[str, Any]:
                 payload = tomllib.loads(decoded)
                 project = payload.get("project")
                 license_value = project.get("license") if isinstance(project, dict) else None
+                declarations: list[tuple[str, str, Any]] = (
+                    [(name, selector, license_value)] if license_value is not None else []
+                )
+            elif parser == "cargo-toml":
+                payload = tomllib.loads(decoded)
+                declarations = []
+                package = payload.get("package")
+                workspace = payload.get("workspace")
+                ws_package = workspace.get("package") if isinstance(workspace, dict) else None
+                if isinstance(package, dict):
+                    pkg_license = package.get("license")
+                    if pkg_license is not None:
+                        if isinstance(pkg_license, dict) and pkg_license.get("workspace") is True:
+                            ws_lic = (
+                                ws_package.get("license") if isinstance(ws_package, dict) else None
+                            )
+                            if ws_lic is not None:
+                                declarations.append((name, "/workspace/package/license", ws_lic))
+                            else:
+                                declarations.append((name, "/package/license", pkg_license))
+                        else:
+                            declarations.append((name, "/package/license", pkg_license))
+                    pkg_license_file = package.get("license-file")
+                    if pkg_license_file is not None:
+                        declarations.append(
+                            (f"{name}:license-file", "/package/license-file", pkg_license_file)
+                        )
+                elif isinstance(ws_package, dict):
+                    ws_lic = ws_package.get("license")
+                    if ws_lic is not None:
+                        declarations.append((name, "/workspace/package/license", ws_lic))
+                    ws_lic_file = ws_package.get("license-file")
+                    if ws_lic_file is not None:
+                        declarations.append(
+                            (f"{name}:license-file", "/workspace/package/license-file", ws_lic_file)
+                        )
             else:
                 payload = json.loads(decoded)
                 license_value = payload.get("license") if isinstance(payload, dict) else None
+                declarations = (
+                    [(name, selector, license_value)] if license_value is not None else []
+                )
         except (UnicodeDecodeError, tomllib.TOMLDecodeError, json.JSONDecodeError):
             _add_parse_error(
                 source_name=name,
                 source_ref=source_ref,
                 selector=selector,
-                parse_label=parser.upper(),
+                parse_label="TOML" if parser in {"toml", "cargo-toml"} else parser.upper(),
                 observed_at=observed_at,
                 observations=observations,
                 claims=claims,
             )
             continue
-        if license_value is not None:
+        for decl_name, decl_selector, decl_value in declarations:
             _add_metadata_declaration(
-                source_name=name,
-                selector=selector,
-                value=license_value,
+                source_name=decl_name,
+                selector=decl_selector,
+                value=decl_value,
                 source_ref=source_ref,
                 observed_at=observed_at,
                 observations=observations,

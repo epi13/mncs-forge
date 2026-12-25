@@ -86,7 +86,7 @@
     "scan_inputs": {
       "type": "array",
       "minItems": 8,
-      "maxItems": 8,
+      "maxItems": 9,
       "items": {
         "oneOf": [
           {
@@ -101,6 +101,7 @@
                 "enum": [
                   "pyproject.toml",
                   "package.json",
+                  "Cargo.toml",
                   "LICENSE",
                   "LICENSE.md",
                   "LICENSE.txt",
@@ -127,6 +128,7 @@
                 "enum": [
                   "pyproject.toml",
                   "package.json",
+                  "Cargo.toml",
                   "LICENSE",
                   "LICENSE.md",
                   "LICENSE.txt",
@@ -164,6 +166,7 @@
                 "enum": [
                   "pyproject.toml",
                   "package.json",
+                  "Cargo.toml",
                   "LICENSE",
                   "LICENSE.md",
                   "LICENSE.txt",

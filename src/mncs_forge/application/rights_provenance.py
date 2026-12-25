@@ -8,6 +8,8 @@ ownership, non-infringement, or other legal conclusions.
 from __future__ import annotations
 
 import json
+import os
+import sys
 from collections.abc import Mapping
 from importlib.resources import files
 from pathlib import Path
@@ -20,6 +22,7 @@ from ..errors import ForgeError
 from ..paths import resolve_contained
 from ..serialization import local_json_identity, read_json
 from .execution_receipts import list_bindings
+from .license_evidence import scan_license_evidence
 from .lifecycle import LifecycleContext
 from .support import aggregate_status
 from .workflows import DevelopmentWorkflowService
@@ -130,6 +133,65 @@ def _receipt_evidence(
     return evidence
 
 
+def _license_evidence_sources(
+    evidence: Mapping[str, Any],
+) -> tuple[list[dict[str, object]], dict[str, str]]:
+    """Project observed Forge license-evidence claims into conservative manifest sources."""
+    evidence_id = str(evidence.get("evidence_id") or "")
+    ev_ref = {"kind": "forge-analysis", "reference": evidence_id}
+    obs_by_name: dict[str, Mapping[str, Any]] = {}
+    for obs in evidence.get("observations") or ():
+        if isinstance(obs, Mapping) and isinstance(obs.get("name"), str):
+            obs_by_name[obs["name"]] = obs
+
+    sources: list[dict[str, object]] = []
+    seen_keys: set[tuple[str, str]] = set()
+    for claim in evidence.get("claims") or ():
+        if not isinstance(claim, Mapping):
+            continue
+        claim_type = claim.get("claim_type")
+        if claim_type not in {"license-declaration", "license-identification"}:
+            continue
+        supporting = claim.get("supporting_observations") or ()
+        obs = obs_by_name.get(str(supporting[0])) if supporting else None
+        source_ref = obs.get("source_ref") if isinstance(obs, Mapping) else None
+        path = (
+            str(source_ref.get("path"))
+            if isinstance(source_ref, Mapping) and source_ref.get("path")
+            else str(claim.get("source_path") or "project-root")
+        )
+        license_expr = (
+            str(claim["value"])
+            if claim_type == "license-declaration" and isinstance(claim.get("value"), str)
+            else str(claim["spdx_expression"])
+            if (
+                claim_type == "license-identification"
+                and isinstance(claim.get("spdx_expression"), str)
+            )
+            else ""
+        )
+        dedup_key = (path, license_expr)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        entry: dict[str, object] = {
+            "kind": "file",
+            "reference": path,
+            # Observed declarations/heuristics never establish verified legal clearance.
+            "license_status": "unknown",
+            "confidence": (
+                "observed-declaration"
+                if claim.get("confidence") == "observed-declaration"
+                else "heuristic"
+            ),
+            "evidence": [ev_ref],
+        }
+        if license_expr:
+            entry["license"] = license_expr
+        sources.append(entry)
+    return sources, ev_ref
+
+
 def draft_manifest(
     *,
     config: ForgeConfig,
@@ -162,6 +224,16 @@ def draft_manifest(
     elif technical == "FAIL":
         declared_technical = "failed"
 
+    process_evidence = _receipt_evidence(lifecycle, candidate)
+    observed_sources: list[dict[str, object]] = []
+    try:
+        license_evidence = scan_license_evidence(config)
+        observed_sources, license_ref = _license_evidence_sources(license_evidence)
+        if license_ref["reference"]:
+            process_evidence.append(license_ref)
+    except ForgeError:
+        pass
+
     return {
         "schema_version": RIGHTS_SCHEMA_VERSION,
         "spec_profile": "development",
@@ -173,7 +245,7 @@ def draft_manifest(
         "provenance": {
             "origin_classification": "origin-uncertain",
             "participants": participants,
-            "process_evidence": _receipt_evidence(lifecycle, candidate),
+            "process_evidence": process_evidence,
             "notes": (
                 "Forge-derived draft: unknown fields remain explicit until supplied evidence "
                 "resolves them."
@@ -184,7 +256,7 @@ def draft_manifest(
             "copyright_status": "unresolved",
             "rights_basis": "unknown-needs-review",
             "third_party_material": "unknown",
-            "sources": [],
+            "sources": observed_sources,
             "notes": "No legal conclusion is inferred from candidate or execution provenance.",
         },
         "review": {
@@ -294,8 +366,31 @@ def _policy_projection(mode: str, evidence_status: str, blockers: list[str]) -> 
     }
 
 
+def _ensure_rights_provenance_importable() -> None:
+    try:
+        import mncs_rights_provenance.policy  # noqa: F401
+        return
+    except ImportError:
+        pass
+    candidates: list[Path] = []
+    env_root = os.environ.get("MNCS_RIGHTS_PROVENANCE_ROOT")
+    if env_root:
+        candidates.append(Path(env_root).expanduser().resolve() / "src")
+    here = Path(__file__).resolve()
+    for parent in here.parents[:6]:
+        cand = parent / "mncs-rights-provenance" / "src"
+        if cand.is_dir():
+            candidates.append(cand)
+    for cand in candidates:
+        s = str(cand)
+        if cand.is_dir() and s not in sys.path:
+            sys.path.insert(0, s)
+            break
+
+
 def _rights_release_projection(manifest: Mapping[str, object]) -> dict[str, object]:
-    """Use the Rights-owned evaluator. Do not infer file checks from declarations."""
+    """Use the Rights-owned fourteen-gate evaluator. Do not infer file checks from declarations."""
+    _ensure_rights_provenance_importable()
     try:
         from mncs_rights_provenance.graph import check_graph_integrity
         from mncs_rights_provenance.manifest import compute_manifest_identity
@@ -378,12 +473,14 @@ def assess_manifest(
                 blockers.append("human review rejected the artifact")
 
         rights_value = manifest.get("rights")
-        if version == "0.3.0":
+        if version in {"0.2.0", "0.3.0"}:
             projection = _rights_release_projection(manifest)
             rights_status = str(projection["status"])
             if rights_status != "PASS":
                 blockers.append(f"Rights release assessment: {projection['reason']}")
         elif isinstance(rights_value, Mapping):
+            # Legacy v0.1.0 fixture compatibility only; v0.2.0 and v0.3.0 use the
+            # canonical fourteen-gate Rights & Provenance evaluator above.
             rights_status, rights_blockers = _rights_basis_status(rights_value, lifecycle)
             blockers.extend(rights_blockers)
 
@@ -404,8 +501,11 @@ def assess_manifest(
         if isinstance(provenance_value, Mapping)
         else {}
     )
+    contract_id = (
+        "mncs-rights-provenance/manifest@0.3.0" if version == "0.3.0" else RIGHTS_CONTRACT
+    )
     return {
-        "contract": "mncs-rights-provenance/manifest@0.3.0" if version == "0.3.0" else RIGHTS_CONTRACT,
+        "contract": contract_id,
         "contract_repository": RIGHTS_SPEC_REPOSITORY,
         "contract_schema_version": "0.3.0" if version == "0.3.0" else RIGHTS_SCHEMA_VERSION,
         **({"rights_release_projection": projection} if projection is not None else {}),

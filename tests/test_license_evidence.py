@@ -219,3 +219,50 @@ def test_external_symlink_source_is_not_read(tmp_path: Path) -> None:
     assert issue["source_path"] == "LICENSE"
     assert "outside the project root" in issue["statement"]
     assert evidence["evidence_id"] != missing["evidence_id"]
+
+
+def test_cargo_toml_package_and_workspace_license_discovery(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text(
+        '[package]\nname = "demo-crate"\nversion = "0.1.0"\n'
+        'license = "MIT OR Apache-2.0"\nlicense-file = "LICENSE-CUSTOM"\n',
+        encoding="utf-8",
+    )
+    schema_path = (
+        Path(__file__).parents[1]
+        / "src/mncs_forge/resources/mncs-forge-license-evidence-0.3.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    evidence = scan_license_evidence(_config(tmp_path))
+    Draft202012Validator(
+        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
+    ).validate(evidence)
+
+    cargo_obs = [
+        o for o in evidence["observations"] if o["source_ref"]["path"] == "Cargo.toml"
+    ]
+    selectors = {o["source_ref"]["selector"]: o["value"]["raw"] for o in cargo_obs}
+    assert selectors["/package/license"] == "MIT OR Apache-2.0"
+    assert selectors["/package/license-file"] == "LICENSE-CUSTOM"
+    assert any(
+        c["claim_type"] == "license-declaration"
+        and c["confidence"] == "observed-declaration"
+        and c["value"] == "MIT OR Apache-2.0"
+        for c in evidence["claims"]
+    )
+
+    ws_root = tmp_path / "ws"
+    ws_root.mkdir()
+    (ws_root / "Cargo.toml").write_text(
+        '[workspace]\nmembers = []\n[workspace.package]\nlicense = "Apache-2.0"\n',
+        encoding="utf-8",
+    )
+    ws_ev = scan_license_evidence(_config(ws_root))
+    Draft202012Validator(
+        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
+    ).validate(ws_ev)
+    assert any(
+        o["source_ref"]["path"] == "Cargo.toml"
+        and o["source_ref"]["selector"] == "/workspace/package/license"
+        and o["value"]["raw"] == "Apache-2.0"
+        for o in ws_ev["observations"]
+    )
