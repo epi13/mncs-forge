@@ -8,9 +8,11 @@ import os
 from pathlib import Path
 import shutil
 import stat
-import subprocess
 import tempfile
 from typing import Iterator
+
+from .errors import ForgeError
+from .execution import query_git_tracked_files
 
 PREFIX = ".mncs-native-artifact-"
 MARKER = ".compile-owner.json"
@@ -119,11 +121,8 @@ def _prune(root: Path, parent) -> int:
             if any(child.name not in FILES or not stat.S_ISREG(child.lstat().st_mode)
                    for child in directory.iterdir()):
                 continue
-            tracked = subprocess.run(
-                ["git", "-C", str(root), "ls-files", "-z", "--", str(directory)],
-                capture_output=True, timeout=3,
-            )
-            if tracked.stdout or (tracked.returncode and any(
+            tracked_rc, tracked_stdout = query_git_tracked_files(root, directory, timeout=3)
+            if tracked_stdout or (tracked_rc and any(
                 (ancestor / ".git").exists() for ancestor in (root, *root.parents)
             )):
                 continue
@@ -136,7 +135,7 @@ def _prune(root: Path, parent) -> int:
                 continue
             shutil.rmtree(directory)
             removed += 1
-        except (OSError, ValueError, subprocess.SubprocessError):
+        except (OSError, ValueError, ForgeError):
             continue
         finally:
             if descriptor is not None:

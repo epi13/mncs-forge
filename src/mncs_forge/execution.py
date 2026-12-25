@@ -200,6 +200,19 @@ def run_bounded(
         )
 
 
+def query_git_tracked_files(root: Path, target: Path, *, timeout: float = 3.0) -> tuple[int, bytes]:
+    """Check whether a scratch directory contains any Git-tracked files via bounded execution."""
+
+    result = run_bounded(
+        ["git", "-C", str(root), "ls-files", "-z", "--", str(target)],
+        cwd=root,
+        timeout=timeout,
+        output_cap=65536,
+        environment=dict(os.environ),
+    )
+    return result.returncode, result.stdout
+
+
 def _run_bounded_process(
     command: object,
     *,
