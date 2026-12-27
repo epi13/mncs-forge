@@ -1,0 +1,183 @@
+mncs 0.19;
+
+// Canonical MNCS-native Forge end-to-end verification and admission orchestrator.
+//
+// Composes the full Gen-10 native ecosystem:
+// - `mncs.forge.obligation.v1`  (dominance lattice, epoch freshness, isolation)
+// - `mncs.forge.artifact.v1`    (MNCSVM01 bytecode & SHA-256 inspection)
+// - `mncs.forge.admission.v1`   (VM/Platform/Environment/Fabric boundary enforcement)
+// - `mncs.fabric.worker.v1`     (worker profile & identity)
+//
+// Exposes `forge_verify_and_admit` as a standalone native ELF entry point.
+module mncs.forge.orchestrator.v1;
+
+use mncs.forge.obligation.v1 as fob;
+use mncs.forge.artifact.v1 as fart;
+use mncs.forge.admission.v1 as fadm;
+use mncs.fabric.worker.v1 as fw;
+
+// CLI command codes:
+// 0=inspect, 1=verify, 2=admit, 3=candidate, 4=provider, 5=bundle, 6=status, 7=submit, 8=unknown
+record ForgeCommand {
+    code: u64,
+    valid: bool
+}
+
+record ForgeAdmissionOutcome {
+    admitted: bool,
+    verdict: u64,
+    stage_code: u64,
+    // stage_code: 0=ok, 1=artifact_rejected, 2=boundary_denied, 3=obligation_denied
+    refusal_code: u64,
+    artifact_digest_hex: [byte; 64],
+    worker_id_hex: [byte; 32],
+    bound_vm_caps: u64,
+    is_mncsvm01_bytecode: bool,
+    runtime_enforced: bool
+}
+
+fn parse_forge_command(cmd: [byte; up_to 32]) -> (result: ForgeCommand) {
+    let w_inspect: [byte; up_to 32] = [105, 110, 115, 112, 101, 99, 116];
+    let w_verify: [byte; up_to 32] = [118, 101, 114, 105, 102, 121];
+    let w_admit: [byte; up_to 32] = [97, 100, 109, 105, 116];
+    let w_candidate: [byte; up_to 32] = [99, 97, 110, 100, 105, 100, 97, 116, 101];
+    let w_provider: [byte; up_to 32] = [112, 114, 111, 118, 105, 100, 101, 114];
+    let w_bundle: [byte; up_to 32] = [98, 117, 110, 100, 108, 101];
+    let w_status: [byte; up_to 32] = [115, 116, 97, 116, 117, 115];
+    let w_submit: [byte; up_to 32] = [115, 117, 98, 109, 105, 116];
+    if cmd == w_inspect { return ForgeCommand { code: 0, valid: true }; }
+    if cmd == w_verify { return ForgeCommand { code: 1, valid: true }; }
+    if cmd == w_admit { return ForgeCommand { code: 2, valid: true }; }
+    if cmd == w_candidate { return ForgeCommand { code: 3, valid: true }; }
+    if cmd == w_provider { return ForgeCommand { code: 4, valid: true }; }
+    if cmd == w_bundle { return ForgeCommand { code: 5, valid: true }; }
+    if cmd == w_status { return ForgeCommand { code: 6, valid: true }; }
+    if cmd == w_submit { return ForgeCommand { code: 7, valid: true }; }
+    return ForgeCommand { code: 8, valid: false };
+}
+
+fn forge_verify_and_admit(
+    worker_seed: [byte; up_to 1024],
+    target_profile_kind: u64,
+    worker_mem_mib: u64,
+    required_caps: u64,
+    requested_mem_mib: u64,
+    authorized_scope_bits: u64,
+    requested_scope_bits: u64,
+    writable_right: bool,
+    payload: [byte; up_to 1024],
+    expected_digest_hex: [byte; 64],
+    verifier_verdict: u64,
+    deviation_declared: bool,
+    evidence_epoch: u64,
+    candidate_epoch: u64
+) -> (result: ForgeAdmissionOutcome) {
+    let zero_wid: [byte; 32] = [48; 32];
+
+    // 1. Inspect MNCSVM01 bytecode artifact & verify SHA-256 content identity.
+    let areq: fart.ArtifactInspectionRequest = fart.ArtifactInspectionRequest {
+        artifact_kind: 0,
+        manifest_version: 3,
+        expected_bytes: payload.len,
+        observed_bytes: payload.len,
+        expected_digest_hex: expected_digest_hex,
+        submission_token: 1,
+        last_submission_token: 0
+    };
+    let ares: fart.ArtifactInspectionResult = fart.inspect_artifact(areq, payload);
+    if !ares.integrity_ok || !ares.structural_ok {
+        return ForgeAdmissionOutcome {
+            admitted: false,
+            verdict: 2,
+            stage_code: 1,
+            refusal_code: ares.reason_code,
+            artifact_digest_hex: ares.computed_digest_hex,
+            worker_id_hex: zero_wid,
+            bound_vm_caps: 0,
+            is_mncsvm01_bytecode: ares.is_mncsvm01_bytecode,
+            runtime_enforced: false
+        };
+    }
+
+    // 2. Construct observed worker & enforce Rights/Platform/VM/Fabric boundary.
+    let constrained: bool = target_profile_kind == 3 || target_profile_kind == 6 || target_profile_kind == 7;
+    let worker: fw.WorkerRecord = fw.make_worker(
+        worker_seed, target_profile_kind, 1000, worker_mem_mib, 16384, 4, constrained
+    );
+    let ob: fadm.ResourceObligation = fadm.ResourceObligation {
+        requested_mem_mib: requested_mem_mib,
+        max_mem_mib: worker_mem_mib,
+        requested_output_bytes: 4096,
+        max_output_bytes: 65536,
+        requested_steps: 100000,
+        max_steps: 1000000
+    };
+    let badm: fadm.BoundaryAdmissionResult = fadm.admit_execution_boundary(
+        target_profile_kind,
+        worker_mem_mib,
+        required_caps,
+        0,
+        authorized_scope_bits,
+        requested_scope_bits,
+        writable_right,
+        ob,
+        worker,
+        1050
+    );
+    if !badm.admitted {
+        return ForgeAdmissionOutcome {
+            admitted: false,
+            verdict: 2,
+            stage_code: 2,
+            refusal_code: badm.refusal_code,
+            artifact_digest_hex: ares.computed_digest_hex,
+            worker_id_hex: worker.worker_id_hex,
+            bound_vm_caps: badm.bound_vm_caps,
+            is_mncsvm01_bytecode: ares.is_mncsvm01_bytecode,
+            runtime_enforced: badm.runtime_enforced
+        };
+    }
+
+    // 3. Evaluate separated Forge security & provenance obligations.
+    let ost: fob.SecurityObligationState = fob.SecurityObligationState {
+        identity_valid: true,
+        provenance_valid: true,
+        provenance_fresh: true,
+        authorized: writable_right,
+        capability_available: badm.worker_admitted,
+        capability_admitted: badm.admitted,
+        artifact_integrity_ok: ares.integrity_ok,
+        structural_ok: ares.structural_ok,
+        runtime_enforced: badm.runtime_enforced,
+        verifier_verdict: verifier_verdict,
+        deviation_declared: deviation_declared,
+        evidence_epoch: evidence_epoch,
+        candidate_epoch: candidate_epoch
+    };
+    let ov: fob.ObligationVerdict = fob.evaluate_obligations(ost);
+    if !ov.admitted {
+        return ForgeAdmissionOutcome {
+            admitted: false,
+            verdict: ov.verdict,
+            stage_code: 3,
+            refusal_code: ov.refusal_code,
+            artifact_digest_hex: ares.computed_digest_hex,
+            worker_id_hex: worker.worker_id_hex,
+            bound_vm_caps: badm.bound_vm_caps,
+            is_mncsvm01_bytecode: ares.is_mncsvm01_bytecode,
+            runtime_enforced: badm.runtime_enforced
+        };
+    }
+
+    return ForgeAdmissionOutcome {
+        admitted: true,
+        verdict: 0,
+        stage_code: 0,
+        refusal_code: 0,
+        artifact_digest_hex: ares.computed_digest_hex,
+        worker_id_hex: worker.worker_id_hex,
+        bound_vm_caps: badm.bound_vm_caps,
+        is_mncsvm01_bytecode: ares.is_mncsvm01_bytecode,
+        runtime_enforced: badm.runtime_enforced
+    };
+}

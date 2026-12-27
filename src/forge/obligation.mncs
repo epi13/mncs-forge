@@ -1,0 +1,238 @@
+mncs 0.19;
+
+// Canonical MNCS-native Forge security obligations, dominance lattice,
+// candidate refresh epoch invalidation, evaluator/development isolation,
+// and software/capability submission inspection.
+//
+// Enforces Forge architectural invariants:
+// - Status lattice: FAIL(2) dominates UNKNOWN(1), which dominates PASS(0).
+// - Missing, unsupported, malformed, stale, or unavailable required capability
+//   remains UNKNOWN(1) or FAIL(2), NEVER PASS(0).
+// - Identity, provenance, ownership, authorization, capability availability,
+//   capability admission, artifact integrity, and runtime enforcement remain
+//   strictly separate dimensions.
+// - An intentional-deviation declaration NEVER suppresses or overwrites FAIL(2).
+// - Candidate content change invalidates prior evidence (epoch mismatch -> stale).
+// - Evaluator-mode results NEVER emit repair feedback for the same dev epoch.
+module mncs.forge.obligation.v1;
+
+// Verdict codes:
+// 0=PASS, 1=UNKNOWN, 2=FAIL
+
+// Obligation refusal codes:
+// 0=Admitted
+// 1=IdentityInvalid
+// 2=ProvenanceInvalidOrStale
+// 3=AuthorizationDenied
+// 4=CapabilityUnavailableOrUnknown
+// 5=CapabilityNotAdmitted
+// 6=ArtifactIntegrityFailed
+// 7=StructuralVerificationFailed
+// 8=RuntimeEnforcementUnavailable
+// 9=CandidateEvidenceStale
+// 10=EvaluatorRepairFeedbackForbidden
+// 11=VerifierFailCannotBeOverridden
+
+record SecurityObligationState {
+    identity_valid: bool,
+    provenance_valid: bool,
+    provenance_fresh: bool,
+    authorized: bool,
+    capability_available: bool,
+    capability_admitted: bool,
+    artifact_integrity_ok: bool,
+    structural_ok: bool,
+    runtime_enforced: bool,
+    verifier_verdict: u64,
+    deviation_declared: bool,
+    evidence_epoch: u64,
+    candidate_epoch: u64
+}
+
+record ObligationVerdict {
+    admitted: bool,
+    verdict: u64,
+    refusal_code: u64,
+    evidence_fresh: bool,
+    deviation_suppressed_fail: bool
+}
+
+record EvaluatorIsolationDecision {
+    allowed: bool,
+    reason_code: u64,
+    repair_feedback_permitted: bool
+}
+
+record SubmissionAssessment {
+    admitted: bool,
+    verdict: u64,
+    refusal_code: u64,
+    is_replacement: bool,
+    monotonic_epoch_ok: bool
+}
+
+// Authoritative dominance lattice: FAIL(2) > UNKNOWN(1) > PASS(0).
+fn combine_verdict(a: u64, b: u64) -> (result: u64) {
+    if a == 2 || b == 2 { return 2; }
+    if a == 1 || b == 1 { return 1; }
+    return 0;
+}
+
+// Evaluate all separated security & provenance obligations.
+fn evaluate_obligations(st: SecurityObligationState) -> (result: ObligationVerdict) {
+    let fresh: bool = st.evidence_epoch == st.candidate_epoch;
+
+    // 1. Intentional deviation NEVER suppresses or overwrites a verifier FAIL(2).
+    if st.verifier_verdict == 2 {
+        return ObligationVerdict {
+            admitted: false,
+            verdict: 2,
+            refusal_code: select(st.deviation_declared, 11, 7),
+            evidence_fresh: fresh,
+            deviation_suppressed_fail: false
+        };
+    }
+
+    // 2. Stale candidate evidence (candidate modified without refresh) -> UNKNOWN(1).
+    if !fresh {
+        return ObligationVerdict {
+            admitted: false,
+            verdict: 1,
+            refusal_code: 9,
+            evidence_fresh: false,
+            deviation_suppressed_fail: false
+        };
+    }
+
+    // 3. Identity and artifact integrity.
+    if !st.identity_valid {
+        return ObligationVerdict {
+            admitted: false, verdict: 2, refusal_code: 1,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+    if !st.artifact_integrity_ok {
+        return ObligationVerdict {
+            admitted: false, verdict: 2, refusal_code: 6,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+    if !st.structural_ok {
+        return ObligationVerdict {
+            admitted: false, verdict: 2, refusal_code: 7,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+
+    // 4. Provenance validity & freshness (separate from hash integrity).
+    if !st.provenance_valid || !st.provenance_fresh {
+        return ObligationVerdict {
+            admitted: false, verdict: 1, refusal_code: 2,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+
+    // 5. Authorization (valid hash + provenance NEVER imply authorization).
+    if !st.authorized {
+        return ObligationVerdict {
+            admitted: false, verdict: 2, refusal_code: 3,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+
+    // 6. Capability availability vs. explicit admission (separate dimensions).
+    if !st.capability_available {
+        return ObligationVerdict {
+            admitted: false, verdict: 1, refusal_code: 4,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+    if !st.capability_admitted {
+        return ObligationVerdict {
+            admitted: false, verdict: 2, refusal_code: 5,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+
+    // 7. Runtime enforcement boundary (descriptive records alone are insufficient).
+    if !st.runtime_enforced {
+        return ObligationVerdict {
+            admitted: false, verdict: 1, refusal_code: 8,
+            evidence_fresh: true, deviation_suppressed_fail: false
+        };
+    }
+
+    // 8. Missing/unknown verifier evidence stays UNKNOWN(1), never PASS(0).
+    let final_v: u64 = combine_verdict(st.verifier_verdict, 0);
+    return ObligationVerdict {
+        admitted: final_v == 0,
+        verdict: final_v,
+        refusal_code: select(final_v == 0, 0, 4),
+        evidence_fresh: true,
+        deviation_suppressed_fail: false
+    };
+}
+
+// Enforce evaluator-mode isolation: evaluator mode (mode=1) withholds repair
+// feedback for the same development epoch.
+fn check_evaluator_isolation(
+    is_evaluator_mode: bool,
+    requests_repair_feedback: bool,
+    same_dev_epoch: bool
+) -> (result: EvaluatorIsolationDecision) {
+    if is_evaluator_mode && requests_repair_feedback && same_dev_epoch {
+        return EvaluatorIsolationDecision {
+            allowed: false,
+            reason_code: 10,
+            repair_feedback_permitted: false
+        };
+    }
+    return EvaluatorIsolationDecision {
+        allowed: true,
+        reason_code: 0,
+        repair_feedback_permitted: !is_evaluator_mode
+    };
+}
+
+// Reusable software & capability submission inspection foundation for future
+// MNCS software distribution (without introducing centralized governance).
+fn assess_submission(
+    manifest_valid: bool,
+    deps_closed: bool,
+    caps_declared: bool,
+    provenance_bound: bool,
+    is_replacement: bool,
+    prior_epoch: u64,
+    new_epoch: u64,
+    digest_changed: bool
+) -> (result: SubmissionAssessment) {
+    let mono_ok: bool = !is_replacement || (new_epoch > prior_epoch && digest_changed);
+    if !manifest_valid {
+        return SubmissionAssessment {
+            admitted: false, verdict: 2, refusal_code: 7,
+            is_replacement: is_replacement, monotonic_epoch_ok: mono_ok
+        };
+    }
+    if !deps_closed || !caps_declared {
+        return SubmissionAssessment {
+            admitted: false, verdict: 1, refusal_code: 4,
+            is_replacement: is_replacement, monotonic_epoch_ok: mono_ok
+        };
+    }
+    if !provenance_bound {
+        return SubmissionAssessment {
+            admitted: false, verdict: 1, refusal_code: 2,
+            is_replacement: is_replacement, monotonic_epoch_ok: mono_ok
+        };
+    }
+    if !mono_ok {
+        return SubmissionAssessment {
+            admitted: false, verdict: 2, refusal_code: 9,
+            is_replacement: is_replacement, monotonic_epoch_ok: false
+        };
+    }
+    return SubmissionAssessment {
+        admitted: true, verdict: 0, refusal_code: 0,
+        is_replacement: is_replacement, monotonic_epoch_ok: true
+    };
+}

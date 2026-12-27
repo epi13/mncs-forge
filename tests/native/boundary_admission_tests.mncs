@@ -1,0 +1,50 @@
+mncs 0.19;
+
+module mncs.forge.tests.boundary_admission;
+
+use mncs.test.assertions;
+use mncs.test.suite;
+use mncs.fabric.worker.v1 as fw;
+use mncs.forge.admission.v1 as fadm;
+
+test vm_platform_env_fabric_boundary_admission() -> (result: TestResult) {
+    let seed: [byte; up_to 1024] = [97, 108, 112, 105, 110, 101, 45, 102, 49];
+    let w_alpine: fw.WorkerRecord = fw.make_worker(seed, 2, 1000, 4096, 16384, 4, false);
+    let ob_ok: fadm.ResourceObligation = fadm.ResourceObligation {
+        requested_mem_mib: 512, max_mem_mib: 4096,
+        requested_output_bytes: 4096, max_output_bytes: 65536,
+        requested_steps: 100000, max_steps: 1000000
+    };
+    let ob_over: fadm.ResourceObligation = fadm.ResourceObligation {
+        ..ob_ok, requested_mem_mib: 8192
+    };
+
+    // 1. Valid Alpine direct MNCSVM01 bytecode admission
+    let a_ok: fadm.BoundaryAdmissionResult = fadm.admit_execution_boundary(
+        2, 4096, 2057, 0, 7, 3, true, ob_ok, w_alpine, 1050
+    );
+    // 2. Missing writable right -> RightsPreflightDenied(1)
+    let a_noright: fadm.BoundaryAdmissionResult = fadm.admit_execution_boundary(
+        2, 4096, 2057, 0, 7, 3, false, ob_ok, w_alpine, 1050
+    );
+    // 3. Scope expansion -> AuthorityScopeExpanded(2)
+    let a_scope: fadm.BoundaryAdmissionResult = fadm.admit_execution_boundary(
+        2, 4096, 2057, 0, 3, 7, true, ob_ok, w_alpine, 1050
+    );
+    // 4. Resource obligation exceeded -> ResourceObligationExceeded(3)
+    let a_res: fadm.BoundaryAdmissionResult = fadm.admit_execution_boundary(
+        2, 4096, 2057, 0, 7, 3, true, ob_over, w_alpine, 1050
+    );
+    // 5. Missing CUDA capability on Alpine -> FabricPlacementDenied(5)
+    let a_cap: fadm.BoundaryAdmissionResult = fadm.admit_execution_boundary(
+        2, 4096, 512, 0, 7, 3, true, ob_ok, w_alpine, 1050
+    );
+
+    let ok: bool = a_ok.admitted && a_ok.bound_vm_caps == 2 && a_ok.runtime_enforced && a_ok.worker_admitted
+        && !a_noright.admitted && a_noright.refusal_code == 1
+        && !a_scope.admitted && a_scope.refusal_code == 2
+        && !a_res.admitted && a_res.refusal_code == 3
+        && !a_cap.admitted && a_cap.refusal_code == 5;
+
+    return from_assertion(equals_bool(true, ok, 70301));
+}

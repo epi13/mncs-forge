@@ -1,0 +1,69 @@
+mncs 0.19;
+
+module mncs.forge.tests.obligation_isolation;
+
+use mncs.test.assertions;
+use mncs.test.suite;
+use mncs.forge.obligation.v1 as fob;
+
+test dominance_lattice_and_separated_obligations() -> (result: TestResult) {
+    // 1. Dominance lattice: FAIL(2) > UNKNOWN(1) > PASS(0)
+    let ok_lat: bool = fob.combine_verdict(0, 0) == 0
+        && fob.combine_verdict(0, 1) == 1
+        && fob.combine_verdict(1, 0) == 1
+        && fob.combine_verdict(0, 2) == 2
+        && fob.combine_verdict(1, 2) == 2
+        && fob.combine_verdict(2, 1) == 2;
+
+    // 2. Full valid state -> PASS(0)
+    let st_ok: fob.SecurityObligationState = fob.SecurityObligationState {
+        identity_valid: true, provenance_valid: true, provenance_fresh: true,
+        authorized: true, capability_available: true, capability_admitted: true,
+        artifact_integrity_ok: true, structural_ok: true, runtime_enforced: true,
+        verifier_verdict: 0, deviation_declared: false,
+        evidence_epoch: 5, candidate_epoch: 5
+    };
+    let v_ok: fob.ObligationVerdict = fob.evaluate_obligations(st_ok);
+
+    // 3. Verifier FAIL(2) with deviation_declared=true MUST stay FAIL(2)
+    let st_dev: fob.SecurityObligationState = fob.SecurityObligationState {
+        ..st_ok, verifier_verdict: 2, deviation_declared: true
+    };
+    let v_dev: fob.ObligationVerdict = fob.evaluate_obligations(st_dev);
+
+    // 4. Stale candidate evidence (epoch mismatch) -> UNKNOWN(1), refusal 9
+    let st_stale: fob.SecurityObligationState = fob.SecurityObligationState {
+        ..st_ok, evidence_epoch: 4, candidate_epoch: 5
+    };
+    let v_stale: fob.ObligationVerdict = fob.evaluate_obligations(st_stale);
+
+    // 5. Valid hash + provenance but unauthorized -> FAIL(2), refusal 3
+    let st_unauth: fob.SecurityObligationState = fob.SecurityObligationState {
+        ..st_ok, authorized: false
+    };
+    let v_unauth: fob.ObligationVerdict = fob.evaluate_obligations(st_unauth);
+
+    // 6. Descriptive record without runtime enforcement -> UNKNOWN(1), refusal 8
+    let st_noenf: fob.SecurityObligationState = fob.SecurityObligationState {
+        ..st_ok, runtime_enforced: false
+    };
+    let v_noenf: fob.ObligationVerdict = fob.evaluate_obligations(st_noenf);
+
+    // 7. Evaluator-mode isolation & submission assessment
+    let iso_blk: fob.EvaluatorIsolationDecision = fob.check_evaluator_isolation(true, true, true);
+    let iso_ok: fob.EvaluatorIsolationDecision = fob.check_evaluator_isolation(false, true, true);
+    let sub_ok: fob.SubmissionAssessment = fob.assess_submission(true, true, true, true, true, 1, 2, true);
+    let sub_nonmono: fob.SubmissionAssessment = fob.assess_submission(true, true, true, true, true, 2, 2, true);
+
+    let ok: bool = ok_lat
+        && v_ok.admitted && v_ok.verdict == 0
+        && !v_dev.admitted && v_dev.verdict == 2 && v_dev.refusal_code == 11 && !v_dev.deviation_suppressed_fail
+        && !v_stale.admitted && v_stale.verdict == 1 && v_stale.refusal_code == 9
+        && !v_unauth.admitted && v_unauth.verdict == 2 && v_unauth.refusal_code == 3
+        && !v_noenf.admitted && v_noenf.verdict == 1 && v_noenf.refusal_code == 8
+        && !iso_blk.allowed && iso_blk.reason_code == 10 && iso_ok.allowed && iso_ok.repair_feedback_permitted
+        && sub_ok.admitted && sub_ok.monotonic_epoch_ok
+        && !sub_nonmono.admitted && !sub_nonmono.monotonic_epoch_ok;
+
+    return from_assertion(equals_bool(true, ok, 70101));
+}

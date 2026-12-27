@@ -1,0 +1,58 @@
+mncs 0.19;
+
+module mncs.forge.tests.orchestrator_integration;
+
+use mncs.test.assertions;
+use mncs.test.suite;
+use mncs.forge.orchestrator.v1 as fo;
+
+fn expected_bc_digest() -> (result: [byte; 64]) {
+    return [
+        48, 97, 101, 48, 50, 50, 102, 55, 102, 57, 54, 54, 52, 56, 55, 100,
+        49, 52, 97, 54, 101, 97, 49, 48, 98, 51, 52, 102, 52, 57, 50, 52,
+        49, 50, 51, 56, 50, 101, 100, 49, 48, 54, 51, 101, 100, 57, 54, 50,
+        101, 100, 102, 101, 56, 49, 100, 99, 54, 49, 50, 51, 56, 54, 98, 50
+    ];
+}
+
+test cli_command_parsing() -> (result: TestResult) {
+    let c_ver: fo.ForgeCommand = fo.parse_forge_command([118, 101, 114, 105, 102, 121]);
+    let c_sub: fo.ForgeCommand = fo.parse_forge_command([115, 117, 98, 109, 105, 116]);
+    let c_bad: fo.ForgeCommand = fo.parse_forge_command([120, 121, 122]);
+    return from_assertion(equals_bool(
+        true,
+        c_ver.valid && c_ver.code == 1
+            && c_sub.valid && c_sub.code == 7
+            && !c_bad.valid && c_bad.code == 8,
+        70401
+    ));
+}
+
+test alpine_end_to_end_forge_admission() -> (result: TestResult) {
+    let seed: [byte; up_to 1024] = [97, 108, 112, 105, 110, 101, 45, 102, 49];
+    let payload: [byte; up_to 1024] = [77, 78, 67, 83, 86, 77, 48, 49, 1, 2, 3, 4];
+    let out: fo.ForgeAdmissionOutcome = fo.forge_verify_and_admit(
+        seed, 2, 4096, 2057, 512, 7, 3, true,
+        payload, expected_bc_digest(), 0, false, 3, 3
+    );
+    return from_assertion(equals_bool(
+        true,
+        out.admitted && out.verdict == 0 && out.stage_code == 0
+            && out.bound_vm_caps == 2 && out.is_mncsvm01_bytecode && out.runtime_enforced,
+        70402
+    ));
+}
+
+test deviation_cannot_override_verifier_fail() -> (result: TestResult) {
+    let seed: [byte; up_to 1024] = [97, 108, 112, 105, 110, 101, 45, 102, 49];
+    let payload: [byte; up_to 1024] = [77, 78, 67, 83, 86, 77, 48, 49, 1, 2, 3, 4];
+    let out: fo.ForgeAdmissionOutcome = fo.forge_verify_and_admit(
+        seed, 2, 4096, 2057, 512, 7, 3, true,
+        payload, expected_bc_digest(), 2, true, 3, 3
+    );
+    return from_assertion(equals_bool(
+        true,
+        !out.admitted && out.verdict == 2 && out.stage_code == 3 && out.refusal_code == 11,
+        70403
+    ));
+}

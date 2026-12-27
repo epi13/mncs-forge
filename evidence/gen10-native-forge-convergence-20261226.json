@@ -1,0 +1,56 @@
+{
+  "schema_version": "mncs-forge.gen10-convergence-evidence.v1",
+  "campaign": "gen10-native-forge-20261226",
+  "repository": "mncs-forge",
+  "baseline": {
+    "maintained_host_files": 152,
+    "maintained_host_lines": 57969,
+    "native_mncs_files": 16,
+    "native_mncs_lines": 4039,
+    "python_import_elapsed_ms": 30.0,
+    "python_import_peak_rss_kib": 16428
+  },
+  "after": {
+    "maintained_host_files": 0,
+    "maintained_host_lines": 0,
+    "native_mncs_files": 24,
+    "native_mncs_lines": 4975,
+    "native_test_suites": 4,
+    "native_tests_total": 6,
+    "native_tests_passed": 6,
+    "native_tests_failed": 0
+  },
+  "bootstrap_and_local_benchmark": {
+    "entry_point": "mncs.forge.orchestrator.v1::forge_verify_and_admit",
+    "vm_artifact_id": "sha256:181202f3af2463514d9ce070eb7be109c9952c9a5da2c38806347638c01162b2",
+    "vm_compile_seconds": 4.490,
+    "transitional_c11_gcc_seconds": 2.283,
+    "standalone_elf_bytes": 38792,
+    "peak_rss_kib": 2128,
+    "local_admission_latency_ms": 0.57,
+    "local_admission_throughput_cps": 1747.6,
+    "bootstrap_note": "Transitional C11/GCC target used for standalone ELF emission while mncs-compiler advances direct machine-code emission."
+  },
+  "live_distributed_qualification": {
+    "controller_id": "epi13-local-harness",
+    "scheduling_mode": "capability-only",
+    "required_capabilities": ["os:linux", "arch:x86_64", "libc:musl", "tool:gcc", "python"],
+    "selected_worker": "collamore02-alpine",
+    "disposition": "EXECUTED",
+    "execution_outcome": "PASS",
+    "bundle_identity": "276929001ada7cdb270c4855f3fe43a2b81d903e91f49717e6d962c2734a8479",
+    "execution_record_identity": "sha256:e52c1bf63cc018f123741629f2282a4d702d22cd7fa789a9783298b06c7b56a7",
+    "remote_execution_seconds": 6.701,
+    "end_to_end_remote_latency_ms": 16804.7,
+    "retained_output_bytes": 728,
+    "zero_toolchain_worker_probe": {
+      "attempted_argv": ["./forge_native.elf", "input.bin"],
+      "live_controller_version": "0.2.0a31",
+      "observed_boundary": "argv[0] must be @python or an absolute executable path; live installed worker service has not yet transitioned from host Python venv to native mncs-vm bytecode daemon"
+    }
+  },
+  "ecosystem_pressures_recorded": [
+    "mncs-compiler/src/compiler/decl.mncs:2617 iterate up_to 16 is an incidental compiler parser bound on record fields/parameters, not an intentional MNCS language semantic restriction",
+    "Live installed Fabric controller/worker daemon (0.2.0a31) still requires @python or allowlisted absolute executables until transitioned to native mncs-vm direct MNCSVM01 bytecode execution"
+  ]
+}

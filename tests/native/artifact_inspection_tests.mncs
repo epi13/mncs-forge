@@ -1,0 +1,48 @@
+mncs 0.19;
+
+module mncs.forge.tests.artifact_inspection;
+
+use mncs.test.assertions;
+use mncs.test.suite;
+use mncs.forge.artifact.v1 as fart;
+
+fn expected_bc_digest() -> (result: [byte; 64]) {
+    // SHA-256("MNCSVM01\x01\x02\x03\x04") = 0ae022f7f966487d14a6ea10b34f492412382ed1063ed962edfe81dc612386b2
+    return [
+        48, 97, 101, 48, 50, 50, 102, 55, 102, 57, 54, 54, 52, 56, 55, 100,
+        49, 52, 97, 54, 101, 97, 49, 48, 98, 51, 52, 102, 52, 57, 50, 52,
+        49, 50, 51, 56, 50, 101, 100, 49, 48, 54, 51, 101, 100, 57, 54, 50,
+        101, 100, 102, 101, 56, 49, 100, 99, 54, 49, 50, 51, 56, 54, 98, 50
+    ];
+}
+
+test mncsvm01_bytecode_inspection_and_negatives() -> (result: TestResult) {
+    let payload: [byte; up_to 1024] = [77, 78, 67, 83, 86, 77, 48, 49, 1, 2, 3, 4];
+    let dig: [byte; 64] = expected_bc_digest();
+
+    let req_ok: fart.ArtifactInspectionRequest = fart.ArtifactInspectionRequest {
+        artifact_kind: 0, manifest_version: 3, expected_bytes: 12, observed_bytes: 12,
+        expected_digest_hex: dig, submission_token: 10, last_submission_token: 9
+    };
+    let r_ok: fart.ArtifactInspectionResult = fart.inspect_artifact(req_ok, payload);
+
+    let r_ver: fart.ArtifactInspectionResult = fart.inspect_artifact(
+        fart.ArtifactInspectionRequest { ..req_ok, manifest_version: 99 }, payload
+    );
+    let r_dup: fart.ArtifactInspectionResult = fart.inspect_artifact(
+        fart.ArtifactInspectionRequest { ..req_ok, last_submission_token: 10 }, payload
+    );
+    let r_trunc: fart.ArtifactInspectionResult = fart.inspect_artifact(
+        fart.ArtifactInspectionRequest { ..req_ok, observed_bytes: 6 }, payload
+    );
+    let bad_hdr: [byte; up_to 1024] = [66, 65, 68, 77, 65, 71, 73, 67, 1, 2, 3, 4];
+    let r_bad: fart.ArtifactInspectionResult = fart.inspect_artifact(req_ok, bad_hdr);
+
+    let ok: bool = r_ok.integrity_ok && r_ok.structural_ok && r_ok.reason_code == 0 && r_ok.is_mncsvm01_bytecode
+        && !r_ver.integrity_ok && r_ver.reason_code == 5
+        && !r_dup.integrity_ok && r_dup.reason_code == 4
+        && !r_trunc.integrity_ok && r_trunc.reason_code == 1
+        && !r_bad.structural_ok && r_bad.reason_code == 3;
+
+    return from_assertion(equals_bool(true, ok, 70201));
+}

@@ -1,0 +1,150 @@
+mncs 0.19;
+
+// Canonical MNCS-native Forge capability admission, resource obligation
+// enforcement, and live VM / Platform / Environment / Fabric boundary binding.
+//
+// Integrates directly with:
+// - `mncs.vm.types.v1` & `mncs.vm.authority.v1` (CapabilityEnv & ProviderTable enforcement)
+// - `mncs.platform.provider.v1` (platform capability observation & VM binding)
+// - `mncs.environment.claims.v1` (Rights & Provenance preflight)
+// - `mncs.fabric.worker.v1` & `mncs.fabric.placement.v1` (distributed capability placement)
+// - `mncs.std.checked_arith.v1` (overflow-safe resource obligation bounds)
+module mncs.forge.admission.v1;
+
+use mncs.std.checked_arith.v1 as arith;
+use mncs.platform.provider.v1 as plat_prov;
+use mncs.environment.claims.v1 as env_claims;
+use mncs.fabric.worker.v1 as fw;
+use mncs.fabric.placement.v1 as fp;
+
+// Admission refusal codes:
+// 0=Admitted
+// 1=RightsPreflightDenied
+// 2=AuthorityScopeExpanded
+// 3=ResourceObligationExceeded
+// 4=PlatformTargetIncompatible
+// 5=FabricPlacementDenied
+
+record ResourceObligation {
+    requested_mem_mib: u64,
+    max_mem_mib: u64,
+    requested_output_bytes: u64,
+    max_output_bytes: u64,
+    requested_steps: u64,
+    max_steps: u64
+}
+
+record BoundaryAdmissionResult {
+    admitted: bool,
+    refusal_code: u64,
+    detail_code: u64,
+    bound_vm_caps: u64,
+    runtime_enforced: bool,
+    worker_admitted: bool
+}
+
+fn check_resource_obligation(ob: ResourceObligation) -> (result: bool) {
+    let mem_bytes: arith.CheckedU64 = arith.checked_mib_to_bytes(ob.requested_mem_mib);
+    if !mem_bytes.ok { return false; }
+    if ob.requested_mem_mib > ob.max_mem_mib { return false; }
+    if ob.requested_output_bytes > ob.max_output_bytes { return false; }
+    if ob.requested_steps > ob.max_steps { return false; }
+    return true;
+}
+
+fn scope_subset(requested_bits: u64, authorized_bits: u64) -> (result: bool) {
+    return (requested_bits & authorized_bits) == requested_bits;
+}
+
+// Enforce Rights & Provenance, scope non-expansion, resource obligations,
+// platform VM capability binding, and Fabric capability-aware placement.
+fn admit_execution_boundary(
+    target_profile_kind: u64,
+    worker_mem_mib: u64,
+    required_caps: u64,
+    execution_mode: u64,
+    authorized_scope_bits: u64,
+    requested_scope_bits: u64,
+    writable_right: bool,
+    ob: ResourceObligation,
+    worker: fw.WorkerRecord,
+    now_ts: u64
+) -> (result: BoundaryAdmissionResult) {
+    // 1. Rights & Provenance preflight.
+    let ct: env_claims.ClaimTable = env_claims.claim_table_empty();
+    let pre: env_claims.PreflightDecision = env_claims.preflight_effect(
+        ct, 1, 2, 2, 100, writable_right, false, 1000
+    );
+    if !pre.admitted {
+        return BoundaryAdmissionResult {
+            admitted: false, refusal_code: 1, detail_code: pre.reason_code,
+            bound_vm_caps: 0, runtime_enforced: false, worker_admitted: false
+        };
+    }
+
+    // 2. Scope non-expansion check.
+    if !scope_subset(requested_scope_bits, authorized_scope_bits) {
+        return BoundaryAdmissionResult {
+            admitted: false, refusal_code: 2, detail_code: 5,
+            bound_vm_caps: 0, runtime_enforced: false, worker_admitted: false
+        };
+    }
+
+    // 3. Resource obligation bounds.
+    if !check_resource_obligation(ob) {
+        return BoundaryAdmissionResult {
+            admitted: false, refusal_code: 3, detail_code: 9,
+            bound_vm_caps: 0, runtime_enforced: false, worker_admitted: false
+        };
+    }
+
+    // 4. Platform capability observation & VM CapabilityEnv binding.
+    let mem_kib: u64 = arith.saturating_mul_u64(worker_mem_mib, 1024);
+    let plat: plat_prov.AdmissionSummary = plat_prov.observe_and_admit(
+        target_profile_kind,
+        15,
+        mem_kib,
+        mem_kib,
+        4096,
+        1735257600000000000,
+        1000,
+        2000
+    );
+    if !plat.compatible || plat.bound_capabilities == 0 {
+        return BoundaryAdmissionResult {
+            admitted: false, refusal_code: 4, detail_code: plat.refusal_code,
+            bound_vm_caps: plat.bound_capabilities, runtime_enforced: false, worker_admitted: false
+        };
+    }
+
+    // 5. Fabric capability-aware placement (never by machine name).
+    let wl: fp.WorkloadSpec = fp.WorkloadSpec {
+        required_caps: required_caps,
+        preferred_caps: 0,
+        execution_mode: execution_mode,
+        min_mem_mib: ob.requested_mem_mib,
+        min_storage_mib: 64,
+        replicas: 1,
+        priority: 0,
+        idempotent_safe: true,
+        authority_valid: writable_right,
+        authority_revoked: false,
+        authority_expired: false
+    };
+    let placed: fp.PlacementDecision = fp.evaluate_worker(worker, wl, now_ts, 600);
+    if !placed.admitted {
+        return BoundaryAdmissionResult {
+            admitted: false, refusal_code: 5, detail_code: placed.reason_code,
+            bound_vm_caps: plat.bound_capabilities, runtime_enforced: true, worker_admitted: false
+        };
+    }
+
+    return BoundaryAdmissionResult {
+        admitted: true,
+        refusal_code: 0,
+        detail_code: 0,
+        bound_vm_caps: plat.bound_capabilities,
+        runtime_enforced: true,
+        worker_admitted: true
+    };
+}

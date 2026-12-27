@@ -1,0 +1,110 @@
+mncs 0.19;
+
+// Canonical MNCS-native Forge artifact & `MNCSVM01` bytecode inspection.
+//
+// Consumes `mncs.std.sha256.v1` and `mncs.std.hex.v1` directly to verify:
+// - Canonical SHA-256 artifact content identity.
+// - Direct `MNCSVM01` bytecode magic & structural length bounds.
+// - Manifest version/schema validity and interrupted verification detection.
+// - Duplicate submission detection & artifact replacement continuity.
+//
+// Strictly distinguishes artifact integrity from authorization and runtime safety.
+module mncs.forge.artifact.v1;
+
+use mncs.std.sha256.v1 as sha256;
+use mncs.std.hex.v1 as hex;
+
+// Artifact kinds:
+// 0=MncsVm01Bytecode, 1=NativeElf, 2=PackageManifestBundle
+
+// Inspection codes:
+// 0=Valid
+// 1=InterruptedOrTruncated
+// 2=DigestMismatch
+// 3=MalformedBytecodeHeader
+// 4=DuplicateSubmission
+// 5=UnsupportedManifestVersion
+
+record ArtifactInspectionRequest {
+    artifact_kind: u64,
+    manifest_version: u64,
+    expected_bytes: u64,
+    observed_bytes: u64,
+    expected_digest_hex: [byte; 64],
+    submission_token: u64,
+    last_submission_token: u64
+}
+
+record ArtifactInspectionResult {
+    integrity_ok: bool,
+    structural_ok: bool,
+    reason_code: u64,
+    computed_digest_hex: [byte; 64],
+    is_mncsvm01_bytecode: bool
+}
+
+fn has_mncsvm01_magic(payload: [byte; up_to 1024]) -> (result: bool) {
+    if payload.len < 8 { return false; }
+    // "MNCSVM01" = [77, 78, 67, 83, 86, 77, 48, 49]
+    let hdr: [byte; up_to 8] = payload[0..8];
+    let expected: [byte; up_to 8] = [77, 78, 67, 83, 86, 77, 48, 49];
+    return hdr == expected;
+}
+
+fn inspect_artifact(
+    req: ArtifactInspectionRequest,
+    payload: [byte; up_to 1024]
+) -> (result: ArtifactInspectionResult) {
+    let zero_hex: [byte; 64] = [48; 64];
+    let is_bc: bool = req.artifact_kind == 0;
+
+    // 1. Manifest version check (v1..v3 supported).
+    if req.manifest_version < 1 || req.manifest_version > 3 {
+        return ArtifactInspectionResult {
+            integrity_ok: false, structural_ok: false, reason_code: 5,
+            computed_digest_hex: zero_hex, is_mncsvm01_bytecode: is_bc
+        };
+    }
+
+    // 2. Duplicate submission detection.
+    if req.submission_token != 0 && req.submission_token == req.last_submission_token {
+        return ArtifactInspectionResult {
+            integrity_ok: false, structural_ok: false, reason_code: 4,
+            computed_digest_hex: zero_hex, is_mncsvm01_bytecode: is_bc
+        };
+    }
+
+    // 3. Interrupted / truncated verification check.
+    if req.observed_bytes != req.expected_bytes || req.expected_bytes != payload.len {
+        return ArtifactInspectionResult {
+            integrity_ok: false, structural_ok: false, reason_code: 1,
+            computed_digest_hex: zero_hex, is_mncsvm01_bytecode: is_bc
+        };
+    }
+
+    // 4. Structural check for direct MNCSVM01 bytecode artifacts.
+    if is_bc && !has_mncsvm01_magic(payload) {
+        return ArtifactInspectionResult {
+            integrity_ok: false, structural_ok: false, reason_code: 3,
+            computed_digest_hex: zero_hex, is_mncsvm01_bytecode: true
+        };
+    }
+
+    // 5. Canonical SHA-256 content identity verification.
+    let dig: [byte; 32] = sha256.digest_standard(payload);
+    let computed: [byte; 64] = hex.encode_digest_64(dig);
+    if computed != req.expected_digest_hex {
+        return ArtifactInspectionResult {
+            integrity_ok: false, structural_ok: true, reason_code: 2,
+            computed_digest_hex: computed, is_mncsvm01_bytecode: is_bc
+        };
+    }
+
+    return ArtifactInspectionResult {
+        integrity_ok: true,
+        structural_ok: true,
+        reason_code: 0,
+        computed_digest_hex: computed,
+        is_mncsvm01_bytecode: is_bc
+    };
+}
