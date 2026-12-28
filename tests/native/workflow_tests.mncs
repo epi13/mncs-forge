@@ -1,0 +1,36 @@
+mncs 0.19;
+module mncs.forge.workflow_tests;
+
+use mncs.test.assertions;
+use mncs.test.suite;
+use mncs.forge.workflow_app as wf;
+
+test dominance_lattice_and_no_evidence_never_passes() -> (result: TestResult) {
+    let pass_s: [byte; up_to 32] = [80,65,83,83];
+    let fail_s: [byte; up_to 32] = [70,65,73,76];
+    let unk_s: [byte; up_to 32] = [85,78,75,78,79,87,78];
+    let ok: bool =
+        wf.classify_verdict(pass_s, true, 1) == pass_s &&
+        wf.classify_verdict(pass_s, true, 0) == unk_s &&
+        wf.classify_verdict(pass_s, false, 3) == unk_s &&
+        wf.classify_verdict(fail_s, true, 1) == fail_s &&
+        wf.classify_verdict(fail_s, false, 1) == unk_s &&
+        wf.combine_verdict(fail_s, pass_s) == fail_s &&
+        wf.combine_verdict(fail_s, unk_s) == fail_s &&
+        wf.combine_verdict(unk_s, pass_s) == unk_s &&
+        wf.combine_verdict(pass_s, pass_s) == pass_s;
+    return from_assertion(equals_bool(true, ok, 4101));
+}
+
+test candidate_and_protected_path_boundaries() -> (result: TestResult) {
+    let cand_pfx: [byte; up_to 256] = [115,116,97,116,101,47,97,114,116,105,102,97,99,116,115,47];
+    let prot_pfx: [byte; up_to 256] = [101,118,97,108,117,97,116,111,114,115,47];
+    let good_p: [byte; up_to 1024] = [115,116,97,116,101,47,97,114,116,105,102,97,99,116,115,47,97,46,106,115,111,110];
+    let prot_p: [byte; up_to 1024] = [101,118,97,108,117,97,116,111,114,115,47,112,111,108,105,99,121,46,106,115,111,110];
+    let ok: bool =
+        wf.starts_with(good_p, cand_pfx) &&
+        !wf.starts_with(good_p, prot_pfx) &&
+        wf.starts_with(prot_p, prot_pfx) &&
+        !wf.starts_with(prot_p, cand_pfx);
+    return from_assertion(equals_bool(true, ok, 4102));
+}

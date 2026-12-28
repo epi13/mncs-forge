@@ -10,45 +10,51 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MNCS_NATIVE_APPLICATION_CACHE_DIR: ${{ github.workspace }}/compiler-cache
+      MNCS_TEST_ROOT: ${{ github.workspace }}/mncs-test
+      MNCS_STDLIB_ROOT: ${{ github.workspace }}/mncs-stdlib
+      MNCS_LIBRARY_PATH: ${{ github.workspace }}/mncs-stdlib/library
     steps:
       - uses: actions/checkout@v5
         with:
           path: mncs-forge
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-test
+          ref: 312bb983067d60b160424fe5397e9a53b917dad5
+          path: mncs-test
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-stdlib
+          ref: 90eaa0c5a94355ab7f3ecaf46c0f93c79d62e4b0
+          path: mncs-stdlib
+          persist-credentials: false
       - uses: actions/checkout@v5
         with:
           repository: epi13/mncs-language
-          ref: main
-          path: mncs-language
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build the checked-out MNCS language runtime
-        working-directory: mncs-language
-        run: cargo build --locked --release -p mncs-cli
-      - name: Test the language repository
-        working-directory: mncs-language
-        run: cargo test --locked --workspace
-      - name: Install Forge with development dependencies
-        working-directory: mncs-forge
-        run: python -m pip install -e '.[dev]'
-      - name: Verify the native Forge lane without skips
-        working-directory: mncs-forge
-        env:
-          MNCS_LANGUAGE_ROOT: ${{ github.workspace }}/mncs-language
-          MNCS_CLI: ${{ github.workspace }}/mncs-language/target/release/mncs
-          MNCS_FORGE_NATIVE_MODE: required
+          ref: f06513c35583ab74258b360ca4a903d9b487f14f
+          path: bootstrap
+          persist-credentials: false
+      - name: Bootstrap pinned Gen-10 compiler
+        working-directory: bootstrap
         run: |
-          ruff format --check .
-          ruff check .
-          mypy src
-          pytest -m native --strict-markers -ra
-      - name: Build and verify both Forge distributions through native mode
+          cargo build --locked --release -p mncs-cli
+          ln -s mncs target/release/mncs-gen10
+          echo "$PWD/target/release" >> "$GITHUB_PATH"
+      - name: Verify native Forge suites and controlled failure gate
         working-directory: mncs-forge
-        env:
-          MNCS_LANGUAGE_ROOT: ${{ github.workspace }}/mncs-language
-          MNCS_CLI: ${{ github.workspace }}/mncs-language/target/release/mncs
-          MNCS_FORGE_NATIVE_MODE: required
         run: |
-          python -m build --wheel --sdist
-          python scripts/verify-package.py --artifact-dir dist --no-build
+          bin/mncs-forge test-workflow
+          cat > "$RUNNER_TEMP/controlled_fail.mncs" << 'EOF'
+          module controlled.fail;
+          use mncs.test.assertions;
+          use mncs.test.suite;
+          test must_fail() -> (result: TestResult) { return from_assertion(equals_bool(true, false, 1)); }
+          EOF
+          if mncs-gen10 test "$RUNNER_TEMP/controlled_fail.mncs" --library "$MNCS_TEST_ROOT/native" --library "$MNCS_STDLIB_ROOT/library" --format text; then exit 1; fi
+          test -f native/forge/assurance-application.json
+          jq -e '.native_application_descriptor == "applications/workflow.json"' native-userland-status.json

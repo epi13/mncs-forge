@@ -8,28 +8,72 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ["3.11", "3.12", "3.13"]
+  native-forge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MNCS_NATIVE_APPLICATION_CACHE_DIR: ${{ github.workspace }}/compiler-cache
+      MNCS_TEST_ROOT: ${{ github.workspace }}/mncs-test
+      MNCS_STDLIB_ROOT: ${{ github.workspace }}/mncs-stdlib
+      MNCS_LIBRARY_PATH: ${{ github.workspace }}/mncs-stdlib/library
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python-version }}
-      - run: python -m pip install -e '.[dev]'
-      - run: ruff format --check .
-      - run: ruff check .
-      - run: mypy src
-      - run: pytest -m "not native"
-      - run: python -m pip check
-      - run: python -m build
-      - run: python scripts/verify-package.py --artifact-dir dist --no-build
-      - run: python scripts/benchmark-micro-verifiers.py --iterations 2 > benchmark.json
-      - uses: actions/upload-artifact@v4
+          path: forge
+          persist-credentials: false
+      - uses: actions/checkout@v5
         with:
-          name: benchmark-${{ matrix.os }}-py${{ matrix.python-version }}
-          path: benchmark.json
+          repository: epi13/mncs-test
+          ref: 312bb983067d60b160424fe5397e9a53b917dad5
+          path: mncs-test
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-stdlib
+          ref: 90eaa0c5a94355ab7f3ecaf46c0f93c79d62e4b0
+          path: mncs-stdlib
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-language
+          ref: f06513c35583ab74258b360ca4a903d9b487f14f
+          path: bootstrap
+          persist-credentials: false
+      - name: Bootstrap pinned Gen-10 compiler
+        working-directory: bootstrap
+        run: |
+          cargo build --locked --release -p mncs-cli
+          ln -s mncs target/release/mncs-gen10
+          echo "$PWD/target/release" >> "$GITHUB_PATH"
+      - name: Run native Forge unit suites
+        working-directory: forge
+        run: |
+          bin/mncs-forge test-workflow
+          for suite in tests/native/artifact_inspection_tests.mncs tests/native/continuous_contract_tests.mncs tests/native/obligation_isolation_tests.mncs; do
+            mncs-gen10 test "$suite" --library "$PWD/src" --library "$PWD/native" --library "$MNCS_TEST_ROOT/native" --library "$MNCS_STDLIB_ROOT/library" --format text
+          done
+      - name: Exercise operational register, refresh, evaluate, verify-receipt and refusal gates
+        working-directory: forge
+        run: |
+          mkdir -p "$RUNNER_TEMP/fg/state/artifacts" "$RUNNER_TEMP/fg/out"
+          cd "$RUNNER_TEMP/fg"
+          cat > proj.json << 'EOF'
+          {"schema_version":"mncs.forge.project/1","project_id":"proj:ci","candidate_prefix":"state/artifacts/","protected_prefix":"evaluators/","provider_id":"mncs-lineage-provider-v1","declared_operation":"evidence_derivation"}
+          EOF
+          cat > state/artifacts/cand-r4.json << 'EOF'
+          {"schema_version":"mncs.learn-artifact/1","name":"cand","algorithm":"centroid_update","operator":0,"scope":0,"timescale":0,"feature_names":["f0","f1","f2"],"state":{"nclasses":2,"class_ids":[0,1,0,0],"counts":[2,2,0,0],"sums":[[-14,6,-4,0],[8,-4,12,0],[0,0,0,0],[0,0,0,0]],"revision":4,"ndim":3},"dataset_digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","dataset_rows":4,"config":{"ndim":3},"train":{"rows_seen":4,"rows_used":4,"rows_skipped":0},"revision":4,"classes":[{"label":0,"count":2,"sums":[-14,6,-4],"name":"cold"},{"label":1,"count":2,"sums":[8,-4,12],"name":"warm"}],"label_names":{"0":"cold","1":"warm"},"metrics":{}}
+          EOF
+          "$GITHUB_WORKSPACE/forge/bin/mncs-forge" register proj.json state/artifacts/cand-r4.json 1 out/c1.json | jq -e '.epoch == 1'
+          cat > prov-ok.json << 'EOF'
+          {"schema_version":"mncs.forge.provider-result/1","provider_id":"mncs-lineage-provider-v1","operation":"evidence_derivation","status":"PASS","infrastructure_ok":true,"evidence_count":4,"evidence_class":"verified_provider"}
+          EOF
+          "$GITHUB_WORKSPACE/forge/bin/mncs-forge" evaluate out/c1.json state/artifacts/cand-r4.json prov-ok.json out/rec1.json | jq -e '.verdict == "PASS" and .promotion_authority_granted == false'
+          "$GITHUB_WORKSPACE/forge/bin/mncs-forge" verify-receipt out/rec1.json state/artifacts/cand-r4.json | jq -e '.verdict == "PASS"'
+          # False-success provider (PASS with 0 evidence) must produce UNKNOWN, never PASS
+          jq '.evidence_count=0' prov-ok.json > prov-empty.json
+          "$GITHUB_WORKSPACE/forge/bin/mncs-forge" evaluate out/c1.json state/artifacts/cand-r4.json prov-empty.json out/rec-empty.json | jq -e '.verdict == "UNKNOWN"'
+          # Mutating candidate bytes after verification must fail verify-receipt
+          jq '.state.sums[1]=[2,2,2,0] | .classes[1].sums=[2,2,2]' state/artifacts/cand-r4.json > state/artifacts/cand-mut.json
+          if "$GITHUB_WORKSPACE/forge/bin/mncs-forge" verify-receipt out/rec1.json state/artifacts/cand-mut.json; then exit 1; fi
+          # Refresh advances epoch and binds new hash
+          "$GITHUB_WORKSPACE/forge/bin/mncs-forge" refresh out/c1.json state/artifacts/cand-mut.json 2 out/c2.json | jq -e '.epoch == 2 and .prior_evidence_reusable == false'

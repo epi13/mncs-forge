@@ -1,0 +1,308 @@
+mncs 0.19;
+module mncs.forge.workflow_app;
+
+use mncs.std.application.v1 as app;
+use mncs.test.identity_pages as ids;
+
+record PagedApplicationExit {
+    stdout: [[byte; up_to 4096]; up_to 1024],
+    stderr: [byte; up_to 1024],
+    exit_code: i64
+}
+
+fn refused(msg: [byte; up_to 1024]) -> (result: PagedApplicationExit) {
+    return PagedApplicationExit { stdout: [], stderr: msg, exit_code: 1 };
+}
+
+record ProjectDecl {
+    schema_version: [byte; up_to 64],
+    project_id: [byte; up_to 128],
+    candidate_prefix: [byte; up_to 256],
+    protected_prefix: [byte; up_to 256],
+    provider_id: [byte; up_to 128],
+    declared_operation: [byte; up_to 128]
+}
+
+record CentroidState {
+    nclasses: i64,
+    class_ids: [i64; 4],
+    counts: [i64; 4],
+    sums: [[i64; 4]; 4],
+    revision: i64,
+    ndim: i64
+}
+record Config { ndim: i64 }
+record TrainCounts { rows_seen: i64, rows_used: i64, rows_skipped: i64 }
+record LearnArtifactBody {
+    schema_version: [byte; up_to 64],
+    name: [byte; up_to 1024],
+    algorithm: [byte; up_to 256],
+    operator: i64,
+    scope: i64,
+    timescale: i64,
+    feature_names: [[byte; up_to 256]; up_to 3],
+    state: CentroidState,
+    dataset_digest: [byte; up_to 1024],
+    dataset_rows: u64,
+    config: Config,
+    train: TrainCounts,
+    revision: i64
+}
+record ArtifactExtra {
+    label_names: [[byte; up_to 4096]; up_to 1024],
+    classes: [[byte; up_to 4096]; up_to 1024],
+    metrics: [[byte; up_to 4096]; up_to 1024]
+}
+record Canonical { data: [[byte; up_to 4096]; up_to 1024] }
+
+record CandidateRecord {
+    schema_version: [byte; up_to 64],
+    project_id: [byte; up_to 128],
+    candidate_path: [byte; up_to 1024],
+    candidate_sha256: [byte; up_to 64],
+    parent_candidate_sha256: [byte; up_to 64],
+    epoch: u64,
+    prior_evidence_reusable: bool,
+    provider_id: [byte; up_to 128],
+    declared_operation: [byte; up_to 128]
+}
+
+record ProviderResult {
+    schema_version: [byte; up_to 64],
+    provider_id: [byte; up_to 128],
+    operation: [byte; up_to 128],
+    status: [byte; up_to 32],
+    infrastructure_ok: bool,
+    evidence_count: u64,
+    evidence_class: [byte; up_to 64]
+}
+
+record EvaluationReceipt {
+    schema_version: [byte; up_to 64],
+    project_id: [byte; up_to 128],
+    candidate_path: [byte; up_to 1024],
+    candidate_sha256: [byte; up_to 64],
+    epoch: u64,
+    provider_id: [byte; up_to 128],
+    operation: [byte; up_to 128],
+    verdict: [byte; up_to 32],
+    infrastructure_ok: bool,
+    evidence_count: u64,
+    evidence_class: [byte; up_to 64],
+    promotion_authority_granted: bool,
+    receipt_sha256: [byte; up_to 64]
+}
+
+fn starts_with(s: [byte; up_to 1024], prefix: [byte; up_to 256]) -> (result: bool) {
+    if prefix.len == 0 || s.len < prefix.len { return false; }
+    return s[0..prefix.len] == prefix;
+}
+
+// Dominance lattice: FAIL > UNKNOWN > PASS.
+// Missing evidence (evidence_count == 0) or infrastructure failure NEVER becomes PASS.
+fn classify_verdict(status: [byte; up_to 32], infra_ok: bool, ev_count: u64) -> (result: [byte; up_to 32]) {
+    let fail_s: [byte; up_to 32] = [70,65,73,76];
+    let unk_s: [byte; up_to 32] = [85,78,75,78,79,87,78];
+    let pass_s: [byte; up_to 32] = [80,65,83,83];
+    if !infra_ok { return unk_s; }
+    if status == fail_s { return fail_s; }
+    if ev_count == 0 { return unk_s; }
+    if status == pass_s { return pass_s; }
+    return unk_s;
+}
+
+fn combine_verdict(a: [byte; up_to 32], b: [byte; up_to 32]) -> (result: [byte; up_to 32]) {
+    let fail_s: [byte; up_to 32] = [70,65,73,76];
+    let unk_s: [byte; up_to 32] = [85,78,75,78,79,87,78];
+    let pass_s: [byte; up_to 32] = [80,65,83,83];
+    if a == fail_s || b == fail_s { return fail_s; }
+    if a == pass_s && b == pass_s { return pass_s; }
+    return unk_s;
+}
+
+fn canonical_pages(pages: [[byte; up_to 4096]; up_to 1024]) -> (result: [[byte; up_to 4096]; up_to 1024])
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    let all: ids.Stream = ids.put(ids.append(ids.put(ids.empty(), [123,34,100,97,116,97,34,58]), pages), [125]);
+    let doc: Canonical = structured_decode_project(all.parts[0..all.count], [], [123,34,100,97,116,97,34,58,123,34,97,115,99,105,105,95,106,115,111,110,95,112,97,103,101,115,34,58,116,114,117,101,125,125]);
+    return doc.data;
+}
+
+fn extend_pages(encoded: [[byte; up_to 4096]; up_to 1024], suffix: [byte; up_to 4096]) -> (result: ids.Stream)
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    let pages: [[byte; up_to 4096]; up_to 1024] = canonical_pages(encoded);
+    let last: u64 = pages.len - 1;
+    let tail: [byte; up_to 4096] = pages[last];
+    return ids.put(ids.put(ids.append(ids.empty(), pages[0..last]), tail[0..tail.len - 1]), suffix);
+}
+
+fn hash_candidate_artifact(art_path: [byte; up_to 1024]) -> (result: [byte; up_to 64])
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    let body: LearnArtifactBody = structured_read(art_path, [109,110,99,115,46,108,101,97,114,110,45,97,114,116,105,102,97,99,116,47,49]);
+    let extra: ArtifactExtra = structured_project(art_path, [109,110,99,115,46,108,101,97,114,110,45,97,114,116,105,102,97,99,116,47,49], [123,34,99,108,97,115,115,101,115,34,58,123,34,106,115,111,110,95,112,97,103,101,115,34,58,116,114,117,101,125,44,34,108,97,98,101,108,95,110,97,109,101,115,34,58,123,34,106,115,111,110,95,112,97,103,101,115,34,58,116,114,117,101,125,44,34,109,101,116,114,105,99,115,34,58,123,34,106,115,111,110,95,112,97,103,101,115,34,58,116,114,117,101,125,125]);
+    let enc_body: [[byte; up_to 4096]; up_to 1024] = structured_encode(body);
+    let a_s: ids.Stream = ids.append(extend_pages(enc_body, [44,34,99,108,97,115,115,101,115,34,58]), extra.classes);
+    let b_s: ids.Stream = ids.append(ids.put(a_s, [44,34,108,97,98,101,108,95,110,97,109,101,115,34,58]), extra.label_names);
+    let full_doc: ids.Stream = ids.put(ids.append(ids.put(b_s, [44,34,109,101,116,114,105,99,115,34,58]), extra.metrics), [125]);
+    if !full_doc.complete { return []; }
+    return ids.hex(sha256_pages(canonical_pages(full_doc.parts[0..full_doc.count])));
+}
+
+fn do_register(ctx: ApplicationContext) -> (result: PagedApplicationExit)
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    if ctx.argv_count != 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
+    let proj: ProjectDecl = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,112,114,111,106,101,99,116,47,49]);
+    let cand_path: [byte; up_to 1024] = ctx.argv[2];
+    let ep_pages: [[byte; up_to 4096]; up_to 1024] = [ctx.argv[3]];
+    let epoch: u64 = structured_decode(ep_pages, []);
+    let out_path: [byte; up_to 1024] = ctx.argv[4];
+    if proj.project_id.len == 0 || proj.provider_id.len == 0 || proj.declared_operation.len == 0 {
+        return refused([105,110,118,97,108,105,100,32,112,114,111,106,101,99,116]);
+    }
+    if starts_with(cand_path, proj.protected_prefix) || !starts_with(cand_path, proj.candidate_prefix) {
+        return refused([99,97,110,100,105,100,97,116,101,32,112,97,116,104,32,111,117,116,115,105,100,101,32,98,111,117,110,100,97,114,121]);
+    }
+    let sha: [byte; up_to 64] = hash_candidate_artifact(cand_path);
+    if sha.len != 64 { return refused([99,97,110,100,105,100,97,116,101,32,104,97,115,104,32,102,97,105,108,101,100]); }
+    let rec: CandidateRecord = CandidateRecord {
+        schema_version: [109,110,99,115,46,102,111,114,103,101,46,99,97,110,100,105,100,97,116,101,47,49],
+        project_id: proj.project_id,
+        candidate_path: cand_path,
+        candidate_sha256: sha,
+        parent_candidate_sha256: [],
+        epoch: epoch,
+        prior_evidence_reusable: false,
+        provider_id: proj.provider_id,
+        declared_operation: proj.declared_operation
+    };
+    let pages: [[byte; up_to 4096]; up_to 1024] = structured_encode(rec);
+    if structured_publish(out_path, rec.schema_version, pages, []) == 0 { return refused([112,117,98,108,105,115,104,32,102,97,105,108,101,100]); }
+    return PagedApplicationExit { stdout: pages, stderr: [], exit_code: 0 };
+}
+
+fn do_refresh(ctx: ApplicationContext) -> (result: PagedApplicationExit)
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    if ctx.argv_count != 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
+    let prior: CandidateRecord = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,99,97,110,100,105,100,97,116,101,47,49]);
+    let cand_path: [byte; up_to 1024] = ctx.argv[2];
+    let ep_pages: [[byte; up_to 4096]; up_to 1024] = [ctx.argv[3]];
+    let new_epoch: u64 = structured_decode(ep_pages, []);
+    let out_path: [byte; up_to 1024] = ctx.argv[4];
+    if new_epoch <= prior.epoch { return refused([115,116,97,108,101,32,101,112,111,99,104]); }
+    let sha: [byte; up_to 64] = hash_candidate_artifact(cand_path);
+    if sha.len != 64 { return refused([99,97,110,100,105,100,97,116,101,32,104,97,115,104,32,102,97,105,108,101,100]); }
+    let rec: CandidateRecord = CandidateRecord {
+        schema_version: prior.schema_version,
+        project_id: prior.project_id,
+        candidate_path: cand_path,
+        candidate_sha256: sha,
+        parent_candidate_sha256: prior.candidate_sha256,
+        epoch: new_epoch,
+        prior_evidence_reusable: false,
+        provider_id: prior.provider_id,
+        declared_operation: prior.declared_operation
+    };
+    let pages: [[byte; up_to 4096]; up_to 1024] = structured_encode(rec);
+    if structured_publish(out_path, rec.schema_version, pages, []) == 0 { return refused([112,117,98,108,105,115,104,32,102,97,105,108,101,100]); }
+    return PagedApplicationExit { stdout: pages, stderr: [], exit_code: 0 };
+}
+
+fn do_evaluate(ctx: ApplicationContext) -> (result: PagedApplicationExit)
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    if ctx.argv_count != 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
+    let cand: CandidateRecord = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,99,97,110,100,105,100,97,116,101,47,49]);
+    let cand_path: [byte; up_to 1024] = ctx.argv[2];
+    let prov: ProviderResult = structured_read(ctx.argv[3], [109,110,99,115,46,102,111,114,103,101,46,112,114,111,118,105,100,101,114,45,114,101,115,117,108,116,47,49]);
+    let out_path: [byte; up_to 1024] = ctx.argv[4];
+    let actual_sha: [byte; up_to 64] = hash_candidate_artifact(cand_path);
+    if actual_sha.len != 64 || actual_sha != cand.candidate_sha256 {
+        return refused([115,116,97,108,101,32,111,114,32,109,111,100,105,102,105,101,100,32,99,97,110,100,105,100,97,116,101]);
+    }
+    if prov.provider_id != cand.provider_id || prov.operation != cand.declared_operation {
+        return refused([112,114,111,118,105,100,101,114,32,111,114,32,111,112,101,114,97,116,105,111,110,32,109,105,115,109,97,116,99,104]);
+    }
+    let verdict: [byte; up_to 32] = classify_verdict(prov.status, prov.infrastructure_ok, prov.evidence_count);
+    let seed: EvaluationReceipt = EvaluationReceipt {
+        schema_version: [109,110,99,115,46,102,111,114,103,101,46,101,118,97,108,117,97,116,105,111,110,45,114,101,99,101,105,112,116,47,49],
+        project_id: cand.project_id,
+        candidate_path: cand_path,
+        candidate_sha256: actual_sha,
+        epoch: cand.epoch,
+        provider_id: prov.provider_id,
+        operation: prov.operation,
+        verdict: verdict,
+        infrastructure_ok: prov.infrastructure_ok,
+        evidence_count: prov.evidence_count,
+        evidence_class: prov.evidence_class,
+        promotion_authority_granted: false,
+        receipt_sha256: [48; 64]
+    };
+    let rsha: [byte; up_to 64] = ids.hex(sha256_pages(structured_encode(seed)));
+    let rec: EvaluationReceipt = EvaluationReceipt { ..seed, receipt_sha256: rsha };
+    let pages: [[byte; up_to 4096]; up_to 1024] = structured_encode(rec);
+    if structured_publish(out_path, rec.schema_version, pages, []) == 0 { return refused([112,117,98,108,105,115,104,32,102,97,105,108,101,100]); }
+    return PagedApplicationExit { stdout: pages, stderr: [], exit_code: 0 };
+}
+
+fn do_verify_receipt(ctx: ApplicationContext) -> (result: PagedApplicationExit)
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    if ctx.argv_count != 3 { return refused([101,120,112,101,99,116,101,100,32,51,32,97,114,103,115]); }
+    let rec: EvaluationReceipt = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,101,118,97,108,117,97,116,105,111,110,45,114,101,99,101,105,112,116,47,49]);
+    let cand_path: [byte; up_to 1024] = ctx.argv[2];
+    if rec.promotion_authority_granted { return refused([102,111,114,103,101,32,99,97,110,110,111,116,32,103,114,97,110,116,32,112,114,111,109,111,116,105,111,110]); }
+    let actual_sha: [byte; up_to 64] = hash_candidate_artifact(cand_path);
+    if actual_sha.len != 64 || actual_sha != rec.candidate_sha256 {
+        return refused([99,97,110,100,105,100,97,116,101,32,109,111,100,105,102,105,101,100,32,97,102,116,101,114,32,118,101,114,105,102,105,99,97,116,105,111,110]);
+    }
+    let recomputed_v: [byte; up_to 32] = classify_verdict(rec.verdict, rec.infrastructure_ok, rec.evidence_count);
+    if recomputed_v != rec.verdict {
+        return refused([102,97,108,115,101,32,115,117,99,99,101,115,115,32,118,101,114,100,105,99,116]);
+    }
+    let seed: EvaluationReceipt = EvaluationReceipt { ..rec, receipt_sha256: [48; 64] };
+    let expected_sha: [byte; up_to 64] = ids.hex(sha256_pages(structured_encode(seed)));
+    if expected_sha != rec.receipt_sha256 {
+        return refused([114,101,99,101,105,112,116,32,100,105,103,101,115,116,32,109,105,115,109,97,116,99,104]);
+    }
+    return PagedApplicationExit { stdout: structured_encode(rec), stderr: [], exit_code: 0 };
+}
+
+fn main(ctx: ApplicationContext) -> (result: PagedApplicationExit)
+    capability records
+    effect structured_read authorized_by records
+    effect structured_write authorized_by records
+    effect sha256_digest authorized_by records
+{
+    if ctx.argv_count == 0 { return refused([109,105,115,115,105,110,103,32,99,111,109,109,97,110,100]); }
+    if ctx.argv[0] == [114,101,103,105,115,116,101,114] { return do_register(ctx); }
+    if ctx.argv[0] == [114,101,102,114,101,115,104] { return do_refresh(ctx); }
+    if ctx.argv[0] == [101,118,97,108,117,97,116,101] { return do_evaluate(ctx); }
+    if ctx.argv[0] == [118,101,114,105,102,121,45,114,101,99,101,105,112,116] { return do_verify_receipt(ctx); }
+    return refused([117,110,107,110,111,119,110,32,99,111,109,109,97,110,100]);
+}

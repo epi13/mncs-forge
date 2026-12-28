@@ -1,0 +1,15 @@
+{
+  "schema_version": "mncs.native-application/1",
+  "application_identity": "mncs.forge.workflow_app",
+  "source": "../native/forge/workflow_app.mncs",
+  "module": "mncs.forge.workflow_app",
+  "entry_function": "main",
+  "profile": "0.19",
+  "libraries": [
+    "../native"
+  ],
+  "environment_keys": [],
+  "required_capabilities": [
+    "records"
+  ]
+}
