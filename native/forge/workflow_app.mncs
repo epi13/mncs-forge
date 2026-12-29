@@ -165,7 +165,7 @@ fn do_register(ctx: ApplicationContext) -> (result: PagedApplicationExit)
     effect structured_write authorized_by records
     effect sha256_digest authorized_by records
 {
-    if ctx.argv_count != 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
+    if ctx.argv_count != 5 || ctx.argv.len < 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
     let proj: ProjectDecl = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,112,114,111,106,101,99,116,47,49]);
     let cand_path: [byte; up_to 1024] = ctx.argv[2];
     let ep_pages: [[byte; up_to 4096]; up_to 1024] = [ctx.argv[3]];
@@ -201,7 +201,7 @@ fn do_refresh(ctx: ApplicationContext) -> (result: PagedApplicationExit)
     effect structured_write authorized_by records
     effect sha256_digest authorized_by records
 {
-    if ctx.argv_count != 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
+    if ctx.argv_count != 5 || ctx.argv.len < 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
     let prior: CandidateRecord = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,99,97,110,100,105,100,97,116,101,47,49]);
     let cand_path: [byte; up_to 1024] = ctx.argv[2];
     let ep_pages: [[byte; up_to 4096]; up_to 1024] = [ctx.argv[3]];
@@ -232,7 +232,7 @@ fn do_evaluate(ctx: ApplicationContext) -> (result: PagedApplicationExit)
     effect structured_write authorized_by records
     effect sha256_digest authorized_by records
 {
-    if ctx.argv_count != 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
+    if ctx.argv_count != 5 || ctx.argv.len < 5 { return refused([101,120,112,101,99,116,101,100,32,53,32,97,114,103,115]); }
     let cand: CandidateRecord = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,99,97,110,100,105,100,97,116,101,47,49]);
     let cand_path: [byte; up_to 1024] = ctx.argv[2];
     let prov: ProviderResult = structured_read(ctx.argv[3], [109,110,99,115,46,102,111,114,103,101,46,112,114,111,118,105,100,101,114,45,114,101,115,117,108,116,47,49]);
@@ -273,7 +273,7 @@ fn do_verify_receipt(ctx: ApplicationContext) -> (result: PagedApplicationExit)
     effect structured_write authorized_by records
     effect sha256_digest authorized_by records
 {
-    if ctx.argv_count != 3 { return refused([101,120,112,101,99,116,101,100,32,51,32,97,114,103,115]); }
+    if ctx.argv_count != 3 || ctx.argv.len < 3 { return refused([101,120,112,101,99,116,101,100,32,51,32,97,114,103,115]); }
     let rec: EvaluationReceipt = structured_read(ctx.argv[1], [109,110,99,115,46,102,111,114,103,101,46,101,118,97,108,117,97,116,105,111,110,45,114,101,99,101,105,112,116,47,49]);
     let cand_path: [byte; up_to 1024] = ctx.argv[2];
     if rec.promotion_authority_granted { return refused([102,111,114,103,101,32,99,97,110,110,111,116,32,103,114,97,110,116,32,112,114,111,109,111,116,105,111,110]); }
@@ -299,7 +299,7 @@ fn main(ctx: ApplicationContext) -> (result: PagedApplicationExit)
     effect structured_write authorized_by records
     effect sha256_digest authorized_by records
 {
-    if ctx.argv_count == 0 { return refused([109,105,115,115,105,110,103,32,99,111,109,109,97,110,100]); }
+    if ctx.argv_count == 0 || ctx.argv.len == 0 { return refused([109,105,115,115,105,110,103,32,99,111,109,109,97,110,100]); }
     if ctx.argv[0] == [114,101,103,105,115,116,101,114] { return do_register(ctx); }
     if ctx.argv[0] == [114,101,102,114,101,115,104] { return do_refresh(ctx); }
     if ctx.argv[0] == [101,118,97,108,117,97,116,101] { return do_evaluate(ctx); }

@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: epi13/mncs-stdlib
-          ref: 90eaa0c5a94355ab7f3ecaf46c0f93c79d62e4b0
+          ref: fcf77ff7a201e49c0943b0d66b445d2794e1b16e
           path: mncs-stdlib
           persist-credentials: false
       - uses: actions/checkout@v5
