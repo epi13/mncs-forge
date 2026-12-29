@@ -3,6 +3,7 @@ module mncs.forge.workflow_tests;
 
 use mncs.test.assertions;
 use mncs.test.suite;
+use mncs.forge.assurance.v1 as wire;
 use mncs.forge.workflow_app as wf;
 
 test dominance_lattice_and_no_evidence_never_passes() -> (result: TestResult) {
@@ -19,7 +20,7 @@ test dominance_lattice_and_no_evidence_never_passes() -> (result: TestResult) {
         wf.combine_verdict(fail_s, unk_s) == fail_s &&
         wf.combine_verdict(unk_s, pass_s) == unk_s &&
         wf.combine_verdict(pass_s, pass_s) == pass_s;
-    return from_assertion(equals_bool(true, ok, 4101));
+    return from_assertion(equals_bool(true, ok && wire_lengths_validated_before_reads(), 4101));
 }
 
 test candidate_and_protected_path_boundaries() -> (result: TestResult) {
@@ -33,4 +34,17 @@ test candidate_and_protected_path_boundaries() -> (result: TestResult) {
         wf.starts_with(prot_p, prot_pfx) &&
         !wf.starts_with(prot_p, cand_pfx);
     return from_assertion(equals_bool(true, ok, 4102));
+}
+
+fn wire_lengths_validated_before_reads() -> (result: bool) {
+    let empty: [byte; up_to 1024] = [];
+    let short: [byte; up_to 1024] = [70,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    let long: [byte; up_to 1024] = [70,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    let exact: [byte; up_to 1024] = [70,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+    let a: [byte; 6] = wire.wire_decision(empty);
+    let b: [byte; 6] = wire.wire_decision(short);
+    let c: [byte; 6] = wire.wire_decision(long);
+    let d: wire.WireEnvelope = wire.decode_wire(exact);
+    return a[1] == 2 && a[4] == 25 && b[1] == 2 && b[4] == 25
+        && c[1] == 2 && c[4] == 25 && d.valid;
 }

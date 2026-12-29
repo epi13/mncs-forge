@@ -662,17 +662,45 @@ fn phase_from_code(value: byte) -> (result: LoopPhase) {
 }
 
 fn decode_wire(data: [byte; up_to 1024]) -> (result: WireEnvelope) {
-    let shape_valid: bool = data.len == 24
-        && data[0] == 70
+    // Boolean operands are eager. Reject the frame before reading any byte.
+    if data.len != 24 {
+        let evidence: ForgeEvidenceState = ForgeEvidenceState {
+            test_status: status_from_code(2),
+            post_repair_test_status: status_from_code(2),
+            debug_status: status_from_code(2),
+            family_proof_status: status_from_code(2),
+            test_present: bool_from_code(0),
+            failing_execution_present: bool_from_code(0),
+            post_repair_test_present: bool_from_code(0),
+            family_proof_present: bool_from_code(0),
+            plan_present: bool_from_code(0),
+            plan_current: bool_from_code(0),
+            repair_requested: bool_from_code(0),
+            repair_arguments_complete: bool_from_code(0),
+            repair_admissible: bool_from_code(0),
+            source_changed: bool_from_code(0),
+            rebound_plan_present: bool_from_code(0),
+            rebound_plan_current: bool_from_code(0),
+            proof_required: bool_from_code(0),
+            proof_sufficient: bool_from_code(0),
+            identity_binding_valid: bool_from_code(0),
+            evidence_fresh: bool_from_code(0),
+            provider_evidence_present: bool_from_code(0)
+        };
+        let phase: LoopPhase = phase_from_code(0);
+        return WireEnvelope {
+            input: ForgeLoopInput { phase: phase, evidence: evidence, valid: false },
+            valid: false
+        };
+    }
+    let shape_valid: bool = data[0] == 70
         && data[1] == 1
         && data[2] <= 1;
-    let statuses_valid: bool = data.len == 24
-        && status_code_valid(data[3])
+    let statuses_valid: bool = status_code_valid(data[3])
         && status_code_valid(data[4])
         && status_code_valid(data[5])
         && status_code_valid(data[6]);
-    let flags_valid: bool = data.len == 24
-        && bool_code_valid(data[7])
+    let flags_valid: bool = bool_code_valid(data[7])
         && bool_code_valid(data[8])
         && bool_code_valid(data[9])
         && bool_code_valid(data[10])
@@ -691,29 +719,29 @@ fn decode_wire(data: [byte; up_to 1024]) -> (result: WireEnvelope) {
         && bool_code_valid(data[23]);
     let wire_valid: bool = shape_valid && statuses_valid && flags_valid;
     let evidence: ForgeEvidenceState = ForgeEvidenceState {
-        test_status: status_from_code(select(data.len == 24, data[3], 2)),
-        post_repair_test_status: status_from_code(select(data.len == 24, data[4], 2)),
-        debug_status: status_from_code(select(data.len == 24, data[5], 2)),
-        family_proof_status: status_from_code(select(data.len == 24, data[6], 2)),
-        test_present: bool_from_code(select(data.len == 24, data[7], 0)),
-        failing_execution_present: bool_from_code(select(data.len == 24, data[8], 0)),
-        post_repair_test_present: bool_from_code(select(data.len == 24, data[9], 0)),
-        family_proof_present: bool_from_code(select(data.len == 24, data[10], 0)),
-        plan_present: bool_from_code(select(data.len == 24, data[11], 0)),
-        plan_current: bool_from_code(select(data.len == 24, data[12], 0)),
-        repair_requested: bool_from_code(select(data.len == 24, data[13], 0)),
-        repair_arguments_complete: bool_from_code(select(data.len == 24, data[14], 0)),
-        repair_admissible: bool_from_code(select(data.len == 24, data[15], 0)),
-        source_changed: bool_from_code(select(data.len == 24, data[16], 0)),
-        rebound_plan_present: bool_from_code(select(data.len == 24, data[17], 0)),
-        rebound_plan_current: bool_from_code(select(data.len == 24, data[18], 0)),
-        proof_required: bool_from_code(select(data.len == 24, data[19], 0)),
-        proof_sufficient: bool_from_code(select(data.len == 24, data[20], 0)),
-        identity_binding_valid: bool_from_code(select(data.len == 24, data[21], 0)),
-        evidence_fresh: bool_from_code(select(data.len == 24, data[22], 0)),
-        provider_evidence_present: bool_from_code(select(data.len == 24, data[23], 0))
+        test_status: status_from_code(data[3]),
+        post_repair_test_status: status_from_code(data[4]),
+        debug_status: status_from_code(data[5]),
+        family_proof_status: status_from_code(data[6]),
+        test_present: bool_from_code(data[7]),
+        failing_execution_present: bool_from_code(data[8]),
+        post_repair_test_present: bool_from_code(data[9]),
+        family_proof_present: bool_from_code(data[10]),
+        plan_present: bool_from_code(data[11]),
+        plan_current: bool_from_code(data[12]),
+        repair_requested: bool_from_code(data[13]),
+        repair_arguments_complete: bool_from_code(data[14]),
+        repair_admissible: bool_from_code(data[15]),
+        source_changed: bool_from_code(data[16]),
+        rebound_plan_present: bool_from_code(data[17]),
+        rebound_plan_current: bool_from_code(data[18]),
+        proof_required: bool_from_code(data[19]),
+        proof_sufficient: bool_from_code(data[20]),
+        identity_binding_valid: bool_from_code(data[21]),
+        evidence_fresh: bool_from_code(data[22]),
+        provider_evidence_present: bool_from_code(data[23])
     };
-    let phase: LoopPhase = phase_from_code(select(data.len == 24, data[2], 0));
+    let phase: LoopPhase = phase_from_code(data[2]);
     return WireEnvelope {
         input: ForgeLoopInput { phase: phase, evidence: evidence, valid: wire_valid },
         valid: wire_valid
