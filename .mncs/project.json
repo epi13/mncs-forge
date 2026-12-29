@@ -1,7 +1,7 @@
 {
   "schema_version": "mncs-family.repository-manifest/v0alpha1",
   "repository": "mncs-forge",
-  "revision": 18,
+  "revision": 19,
   "manifest_location": "in-repository",
   "authority": {
     "note": "Forge owns controlled candidate/evidence workflow and assurance search; it does not own MNCS semantics, Commons pressure status, or promotion authority."
@@ -10,646 +10,84 @@
     "schema_version": "mncs-family.verification-obligation-inventory/v1",
     "obligation_inventory": ".mncs/verification-obligations.json"
   },
-  "organization": {
-    "layout": "mncs.repository-layout/1",
-    "surfaces": [
-      {
-        "path": "src/mncs_forge/provider_artifacts.py",
-        "class": "host-boundary",
-        "authority": "none",
-        "note": "Confined provider build/execution transport; Commons provenance and Doctor remediation remain MNCS-native. Compilation is never Test PASS.",
-        "classification": {
-          "authority": "none",
-          "lifecycle": "active",
-          "boundary_kind": "process",
-          "semantic_role": "platform-adapter"
-        }
-      },
-      {
-        "path": "src/mncs_forge/resident.py",
-        "class": "host-boundary",
-        "authority": "none",
-        "note": "Bounded Linux resident transport and lifecycle control; selected binding identity, live readiness challenge, and pidfd ownership. Delegates assurance and supervision to the existing native Forge loop.",
-        "classification": {
-          "authority": "none",
-          "lifecycle": "active",
-          "boundary_kind": "process",
-          "semantic_role": "platform-adapter"
-        }
-      },
-      {
-        "path": "src/mncs_forge/application/mncs_development.py",
-        "class": "host-boundary",
-        "authority": "none",
-        "note": "Acquires and validates provider documents, invokes external providers, performs repair mechanics, and adapts normalized facts; it does not own the final assurance disposition when native mode is enabled.",
-        "classification": {
-          "authority": "none",
-          "lifecycle": "active",
-          "boundary_kind": "process",
-          "semantic_role": "platform-adapter"
-        }
-      },
-      {
-        "path": "src/mncs_forge/verification_plan_contract.py",
-        "class": "host-boundary",
-        "authority": "none",
-        "note": "Provider-plan membrane and structural admission remain host-side; Forge assurance policy consumes the resulting typed facts.",
-        "classification": {
-          "authority": "none",
-          "lifecycle": "active",
-          "boundary_kind": "external-provider",
-          "semantic_role": "compatibility-adapter"
-        }
-      },
-      {
-        "path": "src/mncs_forge/mncs_native.py",
-        "class": "host-boundary",
-        "authority": "none",
-        "note": "Bounded compiler, process, stdin/stdout, and generic compiled-application adapter for native Forge modules.",
-        "classification": {
-          "authority": "none",
-          "lifecycle": "active",
-          "boundary_kind": "process",
-          "semantic_role": "platform-adapter"
-        }
-      },
-      {
-        "path": "src/mncs_forge/resources/native/forge/",
-        "class": "canonical",
-        "authority": "mncs-forge",
-        "note": "Native Forge semantic providers, including the canonical typed assurance loop and its generic run-app descriptor.",
-        "classification": {
-          "authority": "canonical",
-          "lifecycle": "active",
-          "boundary_kind": "none",
-          "semantic_role": "canonical-semantic"
-        },
-        "artifact_class": "authoritative"
-      },
-      {
-        "path": "src/mncs_forge/resources/native/forge/assurance-application.json",
-        "class": "canonical",
-        "authority": "mncs-forge",
-        "note": "Canonical native Forge assurance application descriptor for mncs run-app and the generic compiled application cache.",
-        "classification": {
-          "authority": "canonical",
-          "lifecycle": "active",
-          "boundary_kind": "none",
-          "semantic_role": "canonical-semantic"
-        },
-        "artifact_class": "authoritative"
-      },
-      {
-        "path": "src/mncs_forge/store_record_store.py",
-        "class": "canonical",
-        "authority": "mncs-forge",
-        "note": "Forge domain binding over the supported mncs-store embedded consumer boundary.",
-        "classification": {
-          "authority": "canonical",
-          "lifecycle": "active",
-          "boundary_kind": "storage",
-          "semantic_role": "canonical-adapter"
-        },
-        "artifact_class": "authoritative"
-      },
-      {
-        "path": "src/mncs_forge/migration.py",
-        "class": "migration-only",
-        "authority": "reference",
-        "note": "Authenticates historical Forge JSONL and imports typed records with source and transformation provenance.",
-        "classification": {
-          "authority": "reference",
-          "lifecycle": "active",
-          "boundary_kind": "migration",
-          "semantic_role": "compatibility-adapter"
-        }
-      },
-      {
-        "path": "tests/test_mncs_assurance.py",
-        "class": "differential-oracle",
-        "authority": "reference",
-        "note": "Bounded parity vectors for the former host failure-loop policy and the native assurance state machine.",
-        "classification": {
-          "authority": "reference",
-          "lifecycle": "active",
-          "boundary_kind": "none",
-          "semantic_role": "differential-oracle"
-        }
-      },
-      {
-        "path": "tests/fixtures/",
-        "class": "differential-oracle",
-        "authority": "reference",
-        "note": "Bounded provider and workflow evidence fixtures.",
-        "classification": {
-          "authority": "reference",
-          "lifecycle": "active",
-          "boundary_kind": "none",
-          "semantic_role": "differential-oracle"
-        }
-      },
-      {
-        "path": "docs/store-migration-readiness.md",
-        "class": "canonical",
-        "authority": "mncs-forge",
-        "note": "Current Forge Store-backed persistence boundary, proof surface, and narrow historical migration boundary.",
-        "classification": {
-          "authority": "canonical",
-          "lifecycle": "active",
-          "boundary_kind": "storage",
-          "semantic_role": "architecture"
-        },
-        "artifact_class": "authoritative"
-      },
-      {
-        "path": ".mncs/project-state.json",
-        "class": "canonical",
-        "authority": "mncs-forge",
-        "note": "Authored project intent; execution state is evidence-derived.",
-        "artifact_class": "authoritative"
-      },
-      {
-        "path": ".mncs/projections.json",
-        "class": "canonical",
-        "authority": "mncs-forge",
-        "note": "Explicit semantic projection ownership and dependencies.",
-        "artifact_class": "authoritative"
-      },
-      {
-        "path": "README.md",
-        "class": "generated",
-        "note": "Mixed: only delimited semantic region is projection-owned; surrounding authored bytes are protected.",
-        "artifact_class": "mixed"
-      },
-      {
-        "path": "ROADMAP.md",
-        "class": "generated",
-        "note": "Mixed: projected evidence board beside preserved authored intent.",
-        "artifact_class": "mixed"
-      },
-      {
-        "path": ".mncs/project-view.json",
-        "class": "generated",
-        "note": "Derived machine-facing interpretation; never an execution input.",
-        "artifact_class": "derived"
-      }
-    ]
-  },
   "contracts": {
     "provides": [
       {
-        "contract": "assurance-workflow",
+        "contract": "artifact-inspection",
         "version": "1",
-        "kind": "candidate-evidence-workflow",
+        "kind": "native-assurance",
         "stability": "experimental",
         "fingerprint_sources": [
           "src/",
-          "schemas/"
+          "native/",
+          "bin/",
+          "applications/",
+          "tests/native/artifact_inspection_tests.mncs"
+        ]
+      },
+      {
+        "contract": "boundary-admission",
+        "version": "1",
+        "kind": "native-assurance",
+        "stability": "experimental",
+        "fingerprint_sources": [
+          "src/",
+          "native/",
+          "bin/",
+          "applications/",
+          "tests/native/boundary_admission_tests.mncs"
         ]
       },
       {
         "contract": "continuous-trigger-routing",
         "version": "1",
-        "kind": "native-event-routing-policy",
+        "kind": "native-assurance",
         "stability": "experimental",
         "fingerprint_sources": [
-          "src/mncs_forge/resources/native/forge/core.mncs"
+          "src/",
+          "native/",
+          "bin/",
+          "applications/",
+          "tests/native/continuous_contract_tests.mncs"
         ]
       },
       {
-        "contract": "continuous-process-supervision",
+        "contract": "obligation-isolation",
         "version": "1",
-        "kind": "generic-process-effect-supervision",
+        "kind": "native-assurance",
         "stability": "experimental",
         "fingerprint_sources": [
-          "src/mncs_forge/process_effect.py",
-          "src/mncs_forge/continuous.py",
-          "src/mncs_forge/adapters.py"
+          "src/",
+          "native/",
+          "bin/",
+          "applications/",
+          "tests/native/obligation_isolation_tests.mncs"
         ]
       },
       {
-        "contract": "workspace-first-continuous-entry",
+        "contract": "orchestrator-integration",
         "version": "1",
-        "kind": "workspace-bound-continuous-entry",
+        "kind": "native-assurance",
         "stability": "experimental",
         "fingerprint_sources": [
-          "src/mncs_forge/workspace_binding.py",
-          "src/mncs_forge/continuous.py"
+          "src/",
+          "native/",
+          "bin/",
+          "applications/",
+          "tests/native/orchestrator_integration_tests.mncs"
         ]
       },
       {
-        "contract": "resident-status",
+        "contract": "assurance-workflow",
         "version": "1",
-        "kind": "resident-provider-status",
-        "fingerprint_sources": [
-          "scripts/resident.py",
-          "src/mncs_forge/resident.py",
-          "src/mncs_forge/mncs_native.py",
-          "src/mncs_forge/resources/native/forge/core.mncs"
-        ],
-        "effects": [
-          "read"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/resident.py",
-          "fixed_argv": [
-            "status"
-          ],
-          "toolchain": {
-            "repository": "mncs-language-service",
-            "path": "target/debug/mnls-language-service-host"
-          },
-          "toolchain_env": "MNCS_LANGUAGE_SERVICE_HOST",
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            }
-          }
-        },
-        "stability": "experimental"
-      },
-      {
-        "contract": "resident-reconcile",
-        "version": "1",
-        "kind": "resident-provider-reconcile",
-        "fingerprint_sources": [
-          "scripts/resident.py",
-          "src/mncs_forge/resident.py",
-          "src/mncs_forge/mncs_native.py",
-          "src/mncs_forge/resources/native/forge/core.mncs"
-        ],
-        "effects": [
-          "execute"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/resident.py",
-          "fixed_argv": [
-            "reconcile"
-          ],
-          "toolchain": {
-            "repository": "mncs-language-service",
-            "path": "target/debug/mnls-language-service-host"
-          },
-          "toolchain_env": "MNCS_LANGUAGE_SERVICE_HOST",
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            }
-          }
-        },
-        "stability": "experimental"
-      },
-      {
-        "contract": "resident-stop",
-        "version": "1",
-        "kind": "resident-provider-stop",
-        "fingerprint_sources": [
-          "scripts/resident.py",
-          "src/mncs_forge/resident.py",
-          "src/mncs_forge/mncs_native.py",
-          "src/mncs_forge/resources/native/forge/core.mncs"
-        ],
-        "effects": [
-          "execute"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/resident.py",
-          "fixed_argv": [
-            "stop"
-          ],
-          "toolchain": {
-            "repository": "mncs-language-service",
-            "path": "target/debug/mnls-language-service-host"
-          },
-          "toolchain_env": "MNCS_LANGUAGE_SERVICE_HOST",
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            }
-          }
-        },
-        "stability": "experimental"
-      },
-      {
-        "contract": "resident-work",
-        "version": "1",
-        "kind": "selected-resident-workflow",
-        "effects": [
-          "write"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/provider.py",
-          "fixed_argv": [],
-          "toolchain": {
-            "repository": "mncs-language-service",
-            "path": "target/debug/mnls-language-service-host"
-          },
-          "toolchain_env": "MNCS_LANGUAGE_SERVICE_HOST",
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            }
-          }
-        },
-        "stability": "experimental"
-      },
-      {
-        "contract": "provider-artifact-execution",
-        "version": "2",
-        "kind": "bounded-compiler-vm-execution-with-shareable-forge-receipt",
-        "fingerprint_sources": [
-          "scripts/forge_runtime.py",
-          "scripts/compiler_vm_forge_workflow.py",
-          "scripts/compiler_vm_task.py",
-          "examples/compiler-vm/",
-          "src/mncs_forge/compiler_vm.py",
-          "src/mncs_forge/mncs_native.py",
-          "src/mncs_forge/engine.py",
-          "src/mncs_forge/adapters.py",
-          "src/mncs_forge/resource_envelope.py",
-          "src/mncs_forge/execution.py",
-          "src/mncs_forge/execution_observations.py",
-          "src/mncs_forge/mncs_execution_receipt.py",
-          "mncs-forge.compiler-vm.toml",
-          "src/mncs_forge/resources/native/forge/",
-          "src/mncs_forge/records.py",
-          "src/mncs_forge/record_store.py",
-          "src/mncs_forge/ports.py",
-          "src/mncs_forge/config.py",
-          "src/mncs_forge/application/workflows.py",
-          "src/mncs_forge/application/execution_receipts.py"
-        ],
-        "effects": [
-          "execute"
-        ],
-        "stability": "experimental",
-        "shareable_artifacts": [
-          "compiler-vm-task.json",
-          "forge-execution-receipt.json"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/forge_runtime.py",
-          "fixed_argv": [],
-          "timeout_seconds": 300,
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            },
-            "MNCS_LANGUAGE_CHECKOUT": {
-              "repository": "mncs-language",
-              "path": "."
-            },
-            "MNCS_REFERENCE_BIN": {
-              "repository": "mncs-language",
-              "path": "target/release/mncs"
-            },
-            "MNCS_STDLIB_CHECKOUT": {
-              "repository": "mncs-stdlib",
-              "path": "."
-            }
-          }
-        },
-        "output_limit_bytes": 524288
-      },
-      {
-        "contract": "native-application-execution",
-        "version": "1",
-        "kind": "typed-compiler-artifact-through-canonical-vm-and-forge-envelope",
-        "fingerprint_sources": [
-          "scripts/native_application_execution_runtime.py",
-          "scripts/native_application_execution_provider.py",
-          "scripts/native_application_vm_task.py",
-          "mncs-forge.compiler-vm.toml",
-          "src/mncs_forge/application/workflows.py",
-          "src/mncs_forge/application/execution_receipts.py",
-          "src/mncs_forge/adapters.py",
-          "src/mncs_forge/resource_envelope.py",
-          "src/mncs_forge/records.py",
-          "src/mncs_forge/record_store.py"
-        ],
-        "effects": [
-          "execute"
-        ],
-        "stability": "experimental",
-        "shareable_artifacts": [
-          "native-application-execution.json",
-          "forge-execution-receipt.json"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/native_application_execution_runtime.py",
-          "fixed_argv": [],
-          "timeout_seconds": 120,
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            },
-            "MNCS_LANGUAGE_ROOT": {
-              "repository": "mncs-language",
-              "path": "."
-            },
-            "MNCS_STDLIB_ROOT": {
-              "repository": "mncs-stdlib",
-              "path": "."
-            }
-          }
-        },
-        "output_limit_bytes": 524288
-      },
-      {
-        "contract": "canonical-vm-work",
-        "version": "1",
-        "kind": "selected-compiler-runtime-consumer",
-        "stability": "experimental",
-        "effects": [
-          "execute"
-        ],
-        "fingerprint_sources": [
-          "scripts/compiler_vm.py"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/compiler_vm.py",
-          "fixed_argv": [],
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            },
-            "MNCS_REFERENCE_BIN": {
-              "repository": "mncs-language",
-              "path": "target/release/mncs"
-            }
-          }
-        }
-      },
-      {
-        "contract": "compiler-vm-scheduled-work",
-        "version": "1",
-        "kind": "automation-gated-compiler-vm-execution",
+        "kind": "native-assurance",
         "stability": "experimental",
         "fingerprint_sources": [
-          "scripts/forge_runtime.py",
-          "scripts/compiler_vm_forge_workflow.py",
-          "scripts/compiler_vm_task.py",
-          "examples/compiler-vm/",
-          "src/mncs_forge/compiler_vm.py",
-          "src/mncs_forge/mncs_native.py",
-          "src/mncs_forge/engine.py",
-          "src/mncs_forge/adapters.py",
-          "src/mncs_forge/resource_envelope.py",
-          "src/mncs_forge/execution.py",
-          "src/mncs_forge/execution_observations.py",
-          "src/mncs_forge/mncs_execution_receipt.py",
-          "mncs-forge.compiler-vm.toml",
-          "src/mncs_forge/resources/native/forge/",
-          "src/mncs_forge/records.py",
-          "src/mncs_forge/record_store.py",
-          "src/mncs_forge/ports.py",
-          "src/mncs_forge/config.py",
-          "src/mncs_forge/application/workflows.py",
-          "src/mncs_forge/application/execution_receipts.py"
-        ],
-        "effects": [
-          "execute"
-        ],
-        "invocation": {
-          "kind": "python",
-          "path": "scripts/forge_runtime.py",
-          "fixed_argv": [
-            "--scheduled"
-          ],
-          "timeout_seconds": 300,
-          "toolchains": {
-            "MNCS_COMPILER_CHECKOUT": {
-              "repository": "mncs-compiler",
-              "path": "."
-            },
-            "MNCS_COMPILER_PROBE": {
-              "repository": "mncs-compiler",
-              "path": ".bootstrap/target/release/mncs-compiler-stage0-probe"
-            },
-            "MNCS_VM_CHECKOUT": {
-              "repository": "mncs-vm",
-              "path": "."
-            },
-            "MNCS_VM_BIN": {
-              "repository": "mncs-vm",
-              "path": "target/debug/mncs-vm"
-            },
-            "MNCS_LANGUAGE_CHECKOUT": {
-              "repository": "mncs-language",
-              "path": "."
-            },
-            "MNCS_REFERENCE_BIN": {
-              "repository": "mncs-language",
-              "path": "target/release/mncs"
-            },
-            "MNCS_STDLIB_CHECKOUT": {
-              "repository": "mncs-stdlib",
-              "path": "."
-            }
-          }
-        },
-        "output_limit_bytes": 524288,
-        "shareable_artifacts": [
-          "compiler-vm-task.json",
-          "forge-execution-receipt.json"
+          "src/",
+          "native/",
+          "bin/",
+          "applications/",
+          "tests/native/workflow_tests.mncs"
         ]
       }
     ],
@@ -757,9 +195,8 @@
         },
         "required": true,
         "evidence_refs": [
-          "src/mncs_forge/resources/native/forge/assurance_application.mncs",
-          "src/mncs_forge/resources/native/forge/core.mncs",
-          "src/mncs_forge/resources/pressure-reproducers/process-resource-handle.mncs"
+          "native/forge/assurance_application.mncs",
+          "native/forge/core.mncs"
         ],
         "scope": "native runtime imports; legacy pre-extraction toolchains may bind equivalent language library sources"
       },
@@ -770,7 +207,7 @@
         },
         "required": false,
         "evidence": {
-          "source": "src/mncs_forge/provider_artifacts.py",
+          "source": "native/forge/provider_policy.mncs",
           "kind": "declared-provider-policy-interface"
         }
       },
@@ -781,205 +218,118 @@
         },
         "required": false,
         "evidence": {
-          "source": "src/mncs_forge/provider_artifacts.py",
+          "source": "native/forge/provider_policy.mncs",
           "kind": "declared-provider-policy-interface"
         }
-      },
-      {
-        "contract": "canonical-vm-artifact",
-        "envelope": {
-          "op": "any"
-        },
-        "required": false,
-        "evidence_refs": [
-          "scripts/compiler_vm.py"
-        ]
-      },
-      {
-        "contract": "vm-runtime",
-        "envelope": {
-          "op": "any"
-        },
-        "required": false,
-        "evidence_refs": [
-          "scripts/compiler_vm.py"
-        ]
       }
     ],
     "tests": [
       {
-        "test": "forge-assurance-regressions",
+        "test": "artifact-inspection-tests",
         "covers": [
-          "assurance-workflow"
+          "artifact-inspection"
         ],
         "obligation": "self",
         "command": {
           "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests",
-            "-q",
-            "--ignore=tests/test_mncs_assurance.py"
+            "bin/mncs-forge",
+            "artifact-inspection-tests",
+            "--step-budget",
+            "128000000",
+            "--format",
+            "json"
           ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
+          "timeout_seconds": 900
         }
       },
       {
-        "test": "forge-assurance-differential-oracle",
+        "test": "boundary-admission-tests",
         "covers": [
-          "assurance-workflow"
-        ],
-        "obligation": "family-integration",
-        "command": {
-          "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests/test_mncs_assurance.py",
-            "-q"
-          ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
-        }
-      },
-      {
-        "test": "forge-store-persistence",
-        "covers": [
-          "mncs-store.persistent-object",
-          "mncs-store.scalable-content",
-          "mncs-store.durable-publication",
-          "mncs-store.provenance",
-          "mncs-store.typed-relations",
-          "mncs-store.commit-feed"
-        ],
-        "obligation": "family-integration",
-        "command": {
-          "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests/test_store_backed_record_store.py",
-            "-q"
-          ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
-        }
-      },
-      {
-        "test": "forge-continuous-process-supervision",
-        "covers": [
-          "continuous-process-supervision"
+          "boundary-admission"
         ],
         "obligation": "self",
         "command": {
           "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests/test_continuous.py::test_superseding_generation_cancels_generic_process_tree",
-            "-q"
+            "bin/mncs-forge",
+            "boundary-admission-tests",
+            "--step-budget",
+            "128000000",
+            "--format",
+            "json"
           ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
+          "timeout_seconds": 900
         }
       },
       {
-        "test": "forge-continuous-trigger-routing",
+        "test": "continuous-contract-tests",
         "covers": [
           "continuous-trigger-routing"
         ],
         "obligation": "self",
         "command": {
           "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests/test_continuous.py::test_trigger_matching_is_explicit_and_compact",
-            "tests/test_continuous.py::test_debounce_policy_is_bounded_and_trigger_declared",
-            "-q"
+            "bin/mncs-forge",
+            "continuous-contract-tests",
+            "--step-budget",
+            "128000000",
+            "--format",
+            "json"
           ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
+          "timeout_seconds": 900
         }
       },
       {
-        "test": "forge-workspace-first-continuous-entry",
+        "test": "obligation-isolation-tests",
         "covers": [
-          "workspace-first-continuous-entry"
+          "obligation-isolation"
         ],
         "obligation": "self",
         "command": {
           "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests/test_workspace_binding.py",
-            "-q"
+            "bin/mncs-forge",
+            "obligation-isolation-tests",
+            "--step-budget",
+            "128000000",
+            "--format",
+            "json"
           ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
+          "timeout_seconds": 900
         }
       },
       {
-        "test": "forge-process-effect-transport",
+        "test": "orchestrator-integration-tests",
         "covers": [
-          "process-input-transport"
+          "orchestrator-integration"
         ],
         "obligation": "self",
         "command": {
           "argv": [
-            "uv",
-            "run",
-            "--no-project",
-            "--with-editable",
-            ".[dev]",
-            "python",
-            "-m",
-            "pytest",
-            "tests/test_process_effect.py",
-            "-q"
+            "bin/mncs-forge",
+            "orchestrator-integration-tests",
+            "--step-budget",
+            "128000000",
+            "--format",
+            "json"
           ],
-          "environment": {
-            "UV_CACHE_DIR": ".mncs/cache/uv"
-          }
+          "timeout_seconds": 900
+        }
+      },
+      {
+        "test": "workflow-tests",
+        "covers": [
+          "assurance-workflow"
+        ],
+        "obligation": "self",
+        "command": {
+          "argv": [
+            "bin/mncs-forge",
+            "workflow-tests",
+            "--step-budget",
+            "128000000",
+            "--format",
+            "json"
+          ],
+          "timeout_seconds": 900
         }
       }
     ]
@@ -989,5 +339,97 @@
     "repository": "machine-native-complexity-development-specification",
     "path": "profiles/semantic-project.json",
     "identity": "sha256:259e41ea542e7a1400f1471b0316de4fafc888d6f953c8e91165ff2cfe1e78cb"
+  },
+  "organization": {
+    "layout": "mncs.repository-layout/1",
+    "surfaces": [
+      {
+        "path": "tests/fixtures/",
+        "class": "differential-oracle",
+        "authority": "reference",
+        "note": "Bounded provider and workflow evidence fixtures.",
+        "classification": {
+          "authority": "reference",
+          "lifecycle": "active",
+          "boundary_kind": "none",
+          "semantic_role": "differential-oracle"
+        }
+      },
+      {
+        "path": "docs/store-migration-readiness.md",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Current Forge Store-backed persistence boundary, proof surface, and narrow historical migration boundary.",
+        "classification": {
+          "authority": "canonical",
+          "lifecycle": "active",
+          "boundary_kind": "storage",
+          "semantic_role": "architecture"
+        },
+        "artifact_class": "authoritative"
+      },
+      {
+        "path": ".mncs/project-state.json",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Authored project intent; execution state is evidence-derived.",
+        "artifact_class": "authoritative"
+      },
+      {
+        "path": ".mncs/projections.json",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Explicit semantic projection ownership and dependencies.",
+        "artifact_class": "authoritative"
+      },
+      {
+        "path": "README.md",
+        "class": "generated",
+        "note": "Mixed: only delimited semantic region is projection-owned; surrounding authored bytes are protected.",
+        "artifact_class": "mixed"
+      },
+      {
+        "path": "ROADMAP.md",
+        "class": "generated",
+        "note": "Mixed: projected evidence board beside preserved authored intent.",
+        "artifact_class": "mixed"
+      },
+      {
+        "path": ".mncs/project-view.json",
+        "class": "generated",
+        "note": "Derived machine-facing interpretation; never an execution input.",
+        "artifact_class": "derived"
+      },
+      {
+        "path": "native/forge/",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Native Forge workflow, policy and regression surface."
+      },
+      {
+        "path": "src/forge/",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Native Forge workflow, policy and regression surface."
+      },
+      {
+        "path": "bin/mncs-forge",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Native Forge workflow, policy and regression surface."
+      },
+      {
+        "path": "applications/",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Native Forge workflow, policy and regression surface."
+      },
+      {
+        "path": "tests/native/",
+        "class": "canonical",
+        "authority": "mncs-forge",
+        "note": "Native Forge workflow, policy and regression surface."
+      }
+    ]
   }
 }

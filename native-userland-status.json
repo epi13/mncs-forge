@@ -22,7 +22,7 @@
     "identity, lifecycle, readiness, reconciliation, and bundle projections (native/forge/)"
   ],
   "host_boundaries": [
-    "external provider process transport and stdio MCP framing (scripts/codex-mcp remains legacy/unmigrated)"
+    "Provider process transport and live MCP framing are external."
   ],
-  "next_migration_slice": "native stdio MCP transport and Fabric-coupled boundary_admission/orchestrator_integration CI wiring"
+  "next_migration_slice": "Explicit streaming stdio support for an in-tree MCP server"
 }

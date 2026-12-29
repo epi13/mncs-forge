@@ -1,13 +1,13 @@
 {
   "schema_version": "commons.mncs.semantic-contract-declarations/v1",
   "repository_id": "mncs-forge",
-  "revision": "1",
+  "revision": "2",
   "provides": [
     {
       "contract_identity": "mncs.assurance-workflow/1",
       "contract_revision": "1",
       "exported_identity": "mncs-forge:assurance-workflow",
-      "evidence": "src/mncs_forge/resources/native/forge/assurance-application.json"
+      "evidence": "native/forge/assurance-application.json"
     }
   ],
   "consumes": [
@@ -17,12 +17,12 @@
       "consumer_identity": "mncs-forge:store-backed-persistence",
       "required": true,
       "scope": "ordinary native Forge persistence",
-      "evidence": "src/mncs_forge/store_record_store.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:store-persistence",
         "executor": "mncs-forge",
         "surface": "typed-record-generation-reopen",
-        "evidence": "tests/test_store_backed_record_store.py"
+        "evidence": "family-verification-checks-v1.json"
       }
     },
     {
@@ -31,7 +31,7 @@
       "consumer_identity": "mncs-forge:store-scalable-content",
       "required": true,
       "scope": "Forge records up to the existing 4 MB record limit",
-      "evidence": "src/mncs_forge/store_record_store.py"
+      "evidence": ".mncs/project.json"
     },
     {
       "contract_identity": "mncs.store.durable-publication/1",
@@ -39,7 +39,7 @@
       "consumer_identity": "mncs-forge:store-durable-publication",
       "required": true,
       "scope": "stale-generation rejection and crash recovery",
-      "evidence": "src/mncs_forge/store_record_store.py"
+      "evidence": ".mncs/project.json"
     },
     {
       "contract_identity": "mncs.store.provenance/1",
@@ -47,7 +47,7 @@
       "consumer_identity": "mncs-forge:store-provenance",
       "required": true,
       "scope": "native and legacy-import provenance",
-      "evidence": "src/mncs_forge/migration.py"
+      "evidence": ".mncs/project.json"
     },
     {
       "contract_identity": "mncs.store.typed-relations/2",
@@ -55,12 +55,12 @@
       "consumer_identity": "mncs-forge:store-relations",
       "required": true,
       "scope": "Forge lineage and evidence relationships",
-      "evidence": "src/mncs_forge/store_record_store.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:store-persistence",
         "executor": "mncs-forge",
         "surface": "generic-relation-projection",
-        "evidence": "tests/test_store_backed_record_store.py"
+        "evidence": "family-verification-checks-v1.json"
       }
     },
     {
@@ -69,19 +69,19 @@
       "consumer_identity": "mncs-forge:store-commit-feed",
       "required": true,
       "scope": "rebuildable Forge index projection",
-      "evidence": "src/mncs_forge/store_record_store.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:store-persistence",
         "executor": "mncs-forge",
         "surface": "commit-feed-index-rebuild",
-        "evidence": "tests/test_store_backed_record_store.py"
+        "evidence": "family-verification-checks-v1.json"
       }
     },
     {
       "contract_identity": "mncs.verification-plan/1",
       "contract_revision": "1",
       "consumer_identity": "mncs-forge:mncs_failure_loop",
-      "evidence": "src/mncs_forge/verification_plan_contract.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:verification-plan-routing",
         "executor": "mncs-forge",
@@ -93,7 +93,7 @@
       "contract_identity": "mncs.test-result/1",
       "contract_revision": "1",
       "consumer_identity": "mncs-forge:test-result",
-      "evidence": "src/mncs_forge/application/mncs_development.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:test-result-input",
         "executor": "mncs-forge",
@@ -105,7 +105,7 @@
       "contract_identity": "mncs.debugger/1",
       "contract_revision": "1",
       "consumer_identity": "mncs-forge:debugger",
-      "evidence": "src/mncs_forge/application/mncs_development.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:debugger-input",
         "executor": "mncs-forge",
@@ -117,7 +117,7 @@
       "contract_identity": "mncs.family-verification/1",
       "contract_revision": "1",
       "consumer_identity": "mncs-forge:family-verification",
-      "evidence": "src/mncs_forge/application/mncs_development.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:family-verification-input",
         "executor": "mncs-forge",
@@ -129,7 +129,7 @@
       "contract_identity": "mncs.cli-toolchain/1",
       "contract_revision": "1",
       "consumer_identity": "mncs-forge:cli-toolchain",
-      "evidence": "src/mncs_forge/mncs_native.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:cli-toolchain-input",
         "executor": "mncs-forge",
@@ -141,7 +141,7 @@
       "contract_identity": "mncs.pressure-registry/1",
       "contract_revision": "1",
       "consumer_identity": "mncs-forge:pressure-registry",
-      "evidence": "src/mncs_forge/application/mncs_development.py",
+      "evidence": ".mncs/project.json",
       "verification": {
         "check_identity": "mncs-forge:pressure-registry-input",
         "executor": "mncs-forge",

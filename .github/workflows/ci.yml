@@ -45,13 +45,45 @@ jobs:
           cargo build --locked --release -p mncs-cli
           ln -s mncs target/release/mncs-gen10
           echo "$PWD/target/release" >> "$GITHUB_PATH"
-      - name: Run native Forge unit suites
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-fabric
+          ref: 8200755b5dd48e12e0cbf9d7184b0005bcab86f1
+          path: mncs-fabric
+          sparse-checkout: src/fabric
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-platform
+          ref: 738295b2d1291f66206cc84505b9338db683cf1e
+          path: mncs-platform
+          sparse-checkout: src/platform
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-environment
+          ref: de1f28a30eca221be619a942aeb9877099c4145a
+          path: mncs-environment
+          sparse-checkout: src/environment
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: epi13/mncs-vm
+          ref: e7a2a73ca72a528742df7a70731a04d117fb529a
+          path: mncs-vm
+          sparse-checkout: src/vm
+          persist-credentials: false
+      - name: Verify all six native suites
         working-directory: forge
         run: |
-          bin/mncs-forge test-workflow
-          for suite in tests/native/artifact_inspection_tests.mncs tests/native/continuous_contract_tests.mncs tests/native/obligation_isolation_tests.mncs; do
-            mncs-gen10 test "$suite" --library "$PWD/src" --library "$PWD/native" --library "$MNCS_TEST_ROOT/native" --library "$MNCS_STDLIB_ROOT/library" --format text
-          done
+          set -euo pipefail
+          test -z "$(git ls-files '*.sc' '*.sh' '*.py' '*.rs')"
+          if bin/mncs-forge unknown; then exit 1; fi
+          mkdir -p target/receipts
+          while read -ra cmd; do
+            "${cmd[@]}" > "target/receipts/${cmd[1]}.json"
+          done < <(jq -r '.contracts.tests[].command.argv|@tsv' .mncs/project.json)
+          jq -se 'length==6 and ([.[].summary.passed]|add)==12 and all(.[];.verdict=="PASS" and .execution.fallback==false and .execution.host_subprocesses==0 and .summary.passed==.selection.available_test_count)' target/receipts/*.json
       - name: Exercise operational register, refresh, evaluate, verify-receipt and refusal gates
         working-directory: forge
         run: |

@@ -1,7 +1,14 @@
 {
   "schema_version": "mncs.project-intent/1",
   "purpose": "Forge owns controlled candidate/evidence workflow and assurance search; it does not own MNCS semantics, Commons pressure status, or promotion authority.",
-  "entry": [],
+  "entry": [
+    "bin/mncs-forge artifact-inspection-tests --step-budget 128000000 --format json",
+    "bin/mncs-forge boundary-admission-tests --step-budget 128000000 --format json",
+    "bin/mncs-forge continuous-contract-tests --step-budget 128000000 --format json",
+    "bin/mncs-forge obligation-isolation-tests --step-budget 128000000 --format json",
+    "bin/mncs-forge orchestrator-integration-tests --step-budget 128000000 --format json",
+    "bin/mncs-forge workflow-tests --step-budget 128000000 --format json"
+  ],
   "milestones": [
     {
       "id": "mncs-forge:projection-conformance",

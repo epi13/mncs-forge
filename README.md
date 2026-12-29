@@ -5,18 +5,38 @@
 
 Forge owns controlled candidate/evidence workflow and assurance search; it does not own MNCS semantics, Commons pressure status, or promotion authority.
 
+```bash
+bin/mncs-forge artifact-inspection-tests --step-budget 128000000 --format json
+```
+
+```bash
+bin/mncs-forge boundary-admission-tests --step-budget 128000000 --format json
+```
+
+```bash
+bin/mncs-forge continuous-contract-tests --step-budget 128000000 --format json
+```
+
+```bash
+bin/mncs-forge obligation-isolation-tests --step-budget 128000000 --format json
+```
+
+```bash
+bin/mncs-forge orchestrator-integration-tests --step-budget 128000000 --format json
+```
+
+```bash
+bin/mncs-forge workflow-tests --step-budget 128000000 --format json
+```
+
 Declared capabilities (declarations do not establish execution health):
 
-- `assurance-workflow/1` — candidate-evidence-workflow (experimental)
-- `canonical-vm-work/1` — selected-compiler-runtime-consumer (experimental)
-- `continuous-process-supervision/1` — generic-process-effect-supervision (experimental)
-- `continuous-trigger-routing/1` — native-event-routing-policy (experimental)
-- `mncs-forge.provider-artifact-execution/1` — bounded-provider-artifact-transport (experimental)
-- `resident-reconcile/1` — resident-provider-reconcile (experimental)
-- `resident-status/1` — resident-provider-status (experimental)
-- `resident-stop/1` — resident-provider-stop (experimental)
-- `resident-work/1` — selected-resident-workflow (experimental)
-- `workspace-first-continuous-entry/1` — workspace-bound-continuous-entry (experimental)
+- `artifact-inspection/1` — native-assurance (experimental)
+- `assurance-workflow/1` — native-assurance (experimental)
+- `boundary-admission/1` — native-assurance (experimental)
+- `continuous-trigger-routing/1` — native-assurance (experimental)
+- `obligation-isolation/1` — native-assurance (experimental)
+- `orchestrator-integration/1` — native-assurance (experimental)
 
 Semantic sources and ownership: `.mncs/projections.json`.
 <!-- MNCS:generated:end -->
@@ -57,16 +77,19 @@ sanitizers, and runtime harnesses remain replaceable providers.
 
 ## Quick start
 
-```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -e '.[dev]'
-mncs-forge --config examples/minimal/mncs-forge.toml config validate
-mncs-forge --config examples/minimal/mncs-forge.toml inspect
-```
+With Gen-10 on PATH and sibling Test and Stdlib checkouts, run
+`bin/mncs-forge workflow-tests --format json`. The admission and orchestration
+suites also need Fabric, Platform, Environment and VM. CI pins each revision.
 
-See [Getting started](docs/getting-started.md) for installation, CLI, MCP registration, and the
-minimal controlled workflow.
+The [CI workflow](.github/workflows/ci.yml) demonstrates register, evaluate,
+verify-receipt and refresh with a disposable candidate. Missing evidence yields
+UNKNOWN. A local PASS cannot grant promotion.
+
+The legacy MCP wrapper, compiler VM task, minimal provider and EdgeStream
+configuration depended on removed Python modules. Their historical definitions
+and the Joern queries for those modules remain at revision f21f2b8.
+The former differential oracle is unavailable and supplies no current evidence.
+See [transport requirements](docs/codex-cli.md) before using older integration guides.
 
 ## Documentation
 
